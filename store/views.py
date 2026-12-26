@@ -9,6 +9,8 @@ from django.template.loader import render_to_string
 from django.core.mail import EmailMultiAlternatives, send_mail
 
 from decimal import Decimal
+import logging
+
 import requests
 import stripe
 from plugin.service_fee import calculate_service_fee
@@ -20,6 +22,8 @@ from vendor import models as vendor_models
 from userauths import models as userauths_models
 from plugin.tax_calculation import tax_calculation
 
+
+logger = logging.getLogger(__name__)
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
@@ -69,7 +73,7 @@ def shop(request):
     ]
 
 
-    print(sizes)
+    logger.debug("Shop size options: %s", sizes)
 
     products = paginate_queryset(request, products_list, 10)
 
@@ -297,7 +301,7 @@ def create_order(request):
     return redirect("store:checkout", order.order_id)
 
 def coupon_apply(request, order_id):
-    print("Order Id ========", order_id)
+    logger.debug("Applying coupon to order %s", order_id)
     
     try:
         order = store_models.Order.objects.get(order_id=order_id)
@@ -382,7 +386,7 @@ def stripe_payment(request, order_id):
         cancel_url = request.build_absolute_uri(reverse("store:stripe_payment_verify", args=[order.order_id]))
     )
 
-    print("checkkout session", checkout_session)
+    logger.info("Stripe checkout session created for order %s", order.order_id)
     return JsonResponse({"sessionId": checkout_session.id})
 
 def stripe_payment_verify(request, order_id):
@@ -497,13 +501,11 @@ def filter_products(request):
     search_filter = request.GET.get('searchFilter')
     display = request.GET.get('display')
 
-    print("categories =======", categories)
-    print("rating =======", rating)
-    print("sizes =======", sizes)
-    print("colors =======", colors)
-    print("price_order =======", price_order)
-    print("search_filter =======", search_filter)
-    print("display =======", display)
+    # Không log nội dung ô tìm kiếm vì người dùng có thể gõ thông tin cá nhân.
+    logger.debug(
+        "Filter products: categories=%r rating=%r sizes=%r colors=%r price_order=%r has_search=%s display=%r",
+        categories, rating, sizes, colors, price_order, bool(search_filter), display,
+    )
 
    
     # Apply category filtering

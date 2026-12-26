@@ -1,0 +1,53 @@
+[project]
+name = "e-commerce-website"
+version = "0.1.0"
+description = "FastCart: website thương mại điện tử nhiều nhà bán (Django)"
+readme = "huong_dan_chay_django.md"
+requires-python = ">=3.12,<3.13"
+# Giữ nguyên phiên bản đang dùng để không đổi hành vi app.
+dependencies = [
+    "Django>=4.2.30,<4.3",
+    "environs==9.5.0",
+    "marshmallow<4", # environs 9.5.0 hỏng với marshmallow 4
+    "django-jazzmin==2.6.0",
+    "django-ckeditor-5==0.2.10",
+    "django-anymail==9.1",
+    "django-recaptcha==3.0.0", # bản 4 đổi tên module `captcha`
+    "django-import-export==3.2.0",
+    "shortuuid==1.0.11",
+    "stripe==7.0.0",
+    "requests>=2.31",
+    "whitenoise==5.2.0",
+    "psycopg2-binary==2.9.9",
+    "pillow", # bắt buộc cho ImageField
+]
+
+[dependency-groups]
+dev = [
+    "django-extensions",
+    "pytest",
+    "pytest-django",
+    "pytest-cov",
+    "ruff",
+    "bandit",
+    "pip-audit",
+]
+prod = ["gunicorn>=22"]
+
+[tool.pytest.ini_options]
+# Dùng --ds thay cho DJANGO_SETTINGS_MODULE: biến môi trường cùng tên sẽ thắng giá trị
+# trong file này, còn --ds thì luôn thắng, nên test không bao giờ chạy với settings prod.
+addopts = "--ds=ecom_web.settings.test"
+python_files = ["tests.py", "test_*.py"]
+
+[tool.coverage.run]
+omit = ["*/migrations/*", "*/tests.py", ".venv/*"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+extend-exclude = ["migrations"]
+
+[tool.ruff.lint]
+# E4/E7/E9/F: mặc định của ruff. B: lỗi dễ thành bug. T20: chặn print() quay lại code.
+select = ["E4", "E7", "E9", "F", "B", "T20"]

@@ -1,9 +1,33 @@
-.env
-
-.prettierignore
-
-
-db.sqlite3
-
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+
+# Môi trường ảo (uv). uv.lock và .python-version PHẢI được commit.
+.venv/
+venv/
+
+# Bí mật
+.env
+.env.*
+!.env.example
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+/staticfiles/
+/media/
+*.log
+
+# Test, coverage, lint
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Khác
+.prettierignore
+.DS_Store
+.idea/
+.vscode/

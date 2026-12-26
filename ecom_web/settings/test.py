@@ -1,0 +1,39 @@
+"""Cấu hình cho pytest. Không cần .env, không chạm database hay dịch vụ thật."""
+
+import os
+
+# base.py bắt buộc có SECRET_KEY, nên phải đặt trước khi import.
+os.environ["SECRET_KEY"] = "test-only-secret-key-not-used-anywhere-else-0123456789"
+
+from .base import *  # noqa: E402, F403
+
+DEBUG = False
+ALLOWED_HOSTS = ["testserver", "localhost"]
+CSRF_TRUSTED_ORIGINS = []
+ADMIN_URL = "admin/"
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": ":memory:",
+    }
+}
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+    }
+}
+
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+SECURE_SSL_REDIRECT = False
+
+# Ghi đè khóa thật nếu máy dev có .env, để test không bao giờ gọi dịch vụ thật.
+STRIPE_PUBLIC_KEY = "pk_test_dummy"
+STRIPE_SECRET_KEY = "sk_test_dummy"
+PAYPAL_CLIENT_ID = "dummy"
+PAYPAL_SECRET_ID = "dummy"
+RECAPTCHA_PUBLIC_KEY = "dummy"
+RECAPTCHA_PRIVATE_KEY = "dummy"
+ANYMAIL = {}

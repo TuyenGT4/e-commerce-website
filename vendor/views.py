@@ -8,10 +8,13 @@ from django.db.models.functions import TruncMonth
 from django.db.models import Count
 
 import json
+import logging
 
 from plugin.paginate_queryset import paginate_queryset
 from store import models as store_models
 from vendor import models as vendor_models
+
+logger = logging.getLogger(__name__)
 
 def get_monthly_sales():
     monthly_sales = (
@@ -181,8 +184,7 @@ def reviews(request):
     rating = request.GET.get("rating")
     date = request.GET.get("date")
 
-    print("rating ==========", rating)
-    print("date ==========", date)
+    logger.debug("Filter reviews: rating=%r date=%r", rating, date)
 
     # Apply filtering and ordering to reviews_list
     if rating:
