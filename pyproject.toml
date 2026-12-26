@@ -25,6 +25,7 @@ dependencies = [
     "celery>=5.7.0",
     "redis>=8.2.1,<9", # celery chưa hỗ trợ redis 9
     "django-redis>=7.0.0",
+    "packaging>=26.4", # kombu (Celery + Redis) import gói này nhưng không khai báo
 ]
 
 [dependency-groups]
@@ -37,7 +38,10 @@ dev = [
     "bandit",
     "pip-audit",
 ]
-prod = ["gunicorn>=27"]
+prod = [
+    "gunicorn>=27",
+    "sentry-sdk[django]>=2,<3",
+]
 
 [tool.pytest.ini_options]
 # Dùng --ds thay cho DJANGO_SETTINGS_MODULE: biến môi trường cùng tên sẽ thắng giá trị

@@ -74,6 +74,8 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    # Phải đứng đầu: /healthz/ trả lời trước khi kiểm tra HTTPS và Host.
+    'ecom_web.healthcheck.HealthCheckMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -287,6 +289,12 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "webmaster@localhost")
 FROM_EMAIL = env("FROM_EMAIL", DEFAULT_FROM_EMAIL)
 SERVER_EMAIL = env("SERVER_EMAIL", DEFAULT_FROM_EMAIL)
 EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+# Chỉ dùng khi EMAIL_BACKEND là SMTP.
+EMAIL_HOST = env("EMAIL_HOST", "localhost")
+EMAIL_PORT = env.int("EMAIL_PORT", 25)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", False)
 EMAIL_TIMEOUT = 10  # Mail server treo thì không giữ worker mãi.
 
 ANYMAIL = {
@@ -345,7 +353,7 @@ LOGGING = {
         },
         **{
             app: {'handlers': ['console'], 'level': LOG_LEVEL, 'propagate': False}
-            for app in ('blog', 'celery', 'customer', 'plugin', 'store', 'userauths', 'vendor')
+            for app in ('blog', 'celery', 'customer', 'ecom_web', 'plugin', 'store', 'userauths', 'vendor')
         },
     },
 }

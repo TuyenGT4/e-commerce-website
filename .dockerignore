@@ -1,0 +1,27 @@
+# Image chỉ chứa mã nguồn và dependency. Không đưa bí mật, dữ liệu hay báo cáo nội bộ vào.
+.git
+.github
+**/.venv
+**/venv
+**/__pycache__
+**/*.py[cod]
+media/
+staticfiles/
+backups/
+**/.env
+**/.env.*
+db.sqlite3*
+**/*.log
+**/*.sql.gz
+celerybeat-schedule*
+AUDIT_REPORT.md
+bao-cao-*.md
+*.code-workspace
+.pytest_cache/
+.ruff_cache/
+**/.coverage
+**/.coverage.*
+htmlcov/
+.idea/
+.vscode/
+certbot/

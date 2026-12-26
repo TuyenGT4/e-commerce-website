@@ -1,6 +1,7 @@
-"""Bộ lọc che dữ liệu nhạy cảm trước khi ghi log."""
+"""Bộ lọc che dữ liệu nhạy cảm trước khi ghi log, và formatter JSON cho production."""
 
 import copy
+import json
 import logging
 import re
 
@@ -9,6 +10,8 @@ REDACTION_RULES = (
     (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[EMAIL]"),
     # Khóa, webhook secret và checkout session của Stripe
     (re.compile(r"\b(?:sk|pk|rk|cs)_(?:test|live)_\w+|\bwhsec_\w+"), "[STRIPE]"),
+    # Token đặt lại mật khẩu nằm trong đường dẫn
+    (re.compile(r"(/password-reset/[^/\s]+/)[^/\s?\"']+"), r"\1[TOKEN]"),
     # Authorization header
     (re.compile(r"\b(Bearer|Basic)\s+[\w.~+/=-]{8,}", re.IGNORECASE), r"\1 [TOKEN]"),
     # Số thẻ: 13 đến 19 chữ số, có thể ngăn cách bằng dấu cách hoặc gạch ngang
@@ -45,3 +48,22 @@ class RedactSensitiveFilter(logging.Filter):
         if record.stack_info:
             redacted.stack_info = redact(record.stack_info)
         return redacted
+
+
+class JsonFormatter(logging.Formatter):
+    """Mỗi record thành một dòng JSON. Dùng cùng RedactSensitiveFilter."""
+
+    def format(self, record):
+        entry = {
+            "time": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
+            "level": record.levelname,
+            "logger": record.name,
+            "process": record.process,
+            "message": record.getMessage(),
+        }
+        if record.exc_info:
+            # exc_text do bộ lọc đặt là bản đã che. Không có bộ lọc thì tự che.
+            entry["exception"] = record.exc_text or redact(self.formatException(record.exc_info))
+        if record.stack_info:
+            entry["stack"] = record.stack_info
+        return json.dumps(entry, ensure_ascii=False, default=str)

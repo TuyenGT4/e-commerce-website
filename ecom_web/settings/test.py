@@ -12,18 +12,29 @@ ALLOWED_HOSTS = ["testserver", "localhost"]
 CSRF_TRUSTED_ORIGINS = []
 ADMIN_URL = "admin/"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": ":memory:",
+# Mặc định SQLite và cache trong bộ nhớ. CI đặt TEST_DB_HOST và TEST_REDIS_URL để chạy trên PostgreSQL
+# và Redis thật. Tên biến riêng để không bao giờ vô tình dùng database hay Redis của .env.
+if os.environ.get("TEST_DB_HOST"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "HOST": os.environ["TEST_DB_HOST"],
+            "PORT": os.environ.get("TEST_DB_PORT", "5432"),
+            "NAME": os.environ.get("TEST_DB_NAME", "fastcart"),
+            "USER": os.environ.get("TEST_DB_USER", "fastcart"),
+            "PASSWORD": os.environ.get("TEST_DB_PASSWORD", ""),
+        }
     }
-}
+else:
+    DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}}
 
-CACHES = {
-    "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+# Test xóa toàn bộ cache, nên TEST_REDIS_URL phải trỏ tới Redis dùng riêng cho test.
+if os.environ.get("TEST_REDIS_URL"):
+    CACHES = {
+        "default": {"BACKEND": "django_redis.cache.RedisCache", "LOCATION": os.environ["TEST_REDIS_URL"]}
     }
-}
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 # Task chạy ngay trong test. Broker trong bộ nhớ để không bao giờ chạm tới Redis thật.
 CELERY_TASK_ALWAYS_EAGER = True

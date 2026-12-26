@@ -453,6 +453,7 @@ dependencies = [
     { name = "django-storages", extra = ["s3"] },
     { name = "environs" },
     { name = "nh3" },
+    { name = "packaging" },
     { name = "pillow" },
     { name = "psycopg2-binary" },
     { name = "redis" },
@@ -474,6 +475,7 @@ dev = [
 ]
 prod = [
     { name = "gunicorn" },
+    { name = "sentry-sdk", extra = ["django"] },
 ]
 
 [package.metadata]
@@ -490,6 +492,7 @@ requires-dist = [
     { name = "django-storages", extras = ["s3"], specifier = ">=1.14.6" },
     { name = "environs", specifier = ">=15.3.1" },
     { name = "nh3", specifier = ">=0.3.8" },
+    { name = "packaging", specifier = ">=26.4" },
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "psycopg2-binary", specifier = ">=2.9.13" },
     { name = "redis", specifier = ">=8.2.1,<9" },
@@ -509,7 +512,10 @@ dev = [
     { name = "pytest-django" },
     { name = "ruff" },
 ]
-prod = [{ name = "gunicorn", specifier = ">=27" }]
+prod = [
+    { name = "gunicorn", specifier = ">=27" },
+    { name = "sentry-sdk", extras = ["django"], specifier = ">=2,<3" },
+]
 
 [[package]]
 name = "environs"
@@ -1028,6 +1034,24 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/47/f9/03a60ad391a66115dd45ffc4b34195d472db5722918aef9e097714fa05e4/s3transfer-0.19.5.tar.gz", hash = "sha256:7678443a7355e24cf8ccd23626211aa95080518465c5a89e8b2e74e3989e40bb", size = 182808, upload-time = "2026-12-21T20:15:55.779Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/00/a2/a963e6be366a7252a6a503a6871f6e10d0838ac305ae6371b056dfb487a8/s3transfer-0.19.5-py3-none-any.whl", hash = "sha256:0b4f8516a5dda809eba31d0838da0222a267363f9d7666fb7f8e03aeed69790f", size = 97181, upload-time = "2026-12-21T20:15:54.745Z" },
+]
+
+[[package]]
+name = "sentry-sdk"
+version = "2.78.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/e7/e1/9c0a6e8450d3ecd14f20685d777bef7b6b4a749b0b5bdfaa2320b03fb16e/sentry_sdk-2.78.0.tar.gz", hash = "sha256:225c677475350236a42a8ba4207b9635728ced91030fb3becfdc111dfbd1db97", size = 1098847, upload-time = "2026-12-09T11:09:30.051Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/ce/2aab32c1f7ce3570b8ace5ae5656dc21060f55bffeaf5eba9b3d9427d777/sentry_sdk-2.78.0-py3-none-any.whl", hash = "sha256:721a5163207c012748aae4f6fd6a176f52ac4d7aab049d34847722ee339b2a37", size = 560877, upload-time = "2026-12-09T11:09:28.34Z" },
+]
+
+[package.optional-dependencies]
+django = [
+    { name = "django" },
 ]
 
 [[package]]

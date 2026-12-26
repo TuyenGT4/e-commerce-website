@@ -4,8 +4,10 @@ import warnings
 
 from django.core.exceptions import ImproperlyConfigured
 
+from ecom_web.sentry import init_sentry
+
 from .base import *  # noqa: F403
-from .base import DATABASES, STORAGES, env
+from .base import DATABASES, LOGGING, STORAGES, env
 
 DEBUG = False
 
@@ -18,13 +20,19 @@ CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True
+# Khớp với header Nginx đặt, để chạy không có Nginx (PaaS) vẫn như nhau.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 DATABASES = {
     "default": {
         **DATABASES["default"],
         "CONN_MAX_AGE": env.int("DB_CONN_MAX_AGE", 60),
         "CONN_HEALTH_CHECKS": True,
-        "OPTIONS": {"sslmode": env("DB_SSLMODE", "require")},
+        "OPTIONS": {
+            "sslmode": env("DB_SSLMODE", "require"),
+            # Database không phản hồi thì /healthz/ và request báo lỗi sớm, không treo worker.
+            "connect_timeout": env.int("DB_CONNECT_TIMEOUT", 5),
+        },
     }
 }
 
@@ -60,6 +68,21 @@ if env.bool("USE_S3", False):
             "default_acl": None,
         },
     }
+
+# Log JSON mỗi dòng một record, vẫn qua bộ lọc dữ liệu nhạy cảm của base.py.
+LOGGING = {
+    **LOGGING,
+    "formatters": {**LOGGING["formatters"], "json": {"()": "ecom_web.logging_filters.JsonFormatter"}},
+    "handlers": {"console": {**LOGGING["handlers"]["console"], "formatter": "json"}},
+}
+
+SENTRY_DSN = env("SENTRY_DSN", "")
+if SENTRY_DSN:
+    init_sentry(
+        SENTRY_DSN,
+        environment=env("SENTRY_ENVIRONMENT", "production"),
+        traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", 0.0),
+    )
 
 # Không có giá trị mặc định: thiếu ADMIN_URL thì trang quản trị không được mở.
 ADMIN_URL = env("ADMIN_URL", "")

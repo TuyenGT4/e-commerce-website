@@ -107,7 +107,7 @@ class ProdSettingsTests(SimpleTestCase):
             DB_CONN_MAX_AGE="30", DB_SSLMODE="verify-full",
         )
 
-        self.assertEqual(value, [{"sslmode": "verify-full"}, 30])
+        self.assertEqual(value, [{"sslmode": "verify-full", "connect_timeout": 5}, 30])
 
     def test_admin_is_mounted_only_at_configured_url(self):
         self.assertEqual(self.load(ADMIN_ROUTES, ADMIN_URL=""), [])

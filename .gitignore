@@ -32,3 +32,8 @@ htmlcov/
 .DS_Store
 .idea/
 .vscode/
+
+# Backup database và chứng chỉ TLS trên máy chủ
+/backups/
+/certbot/
+/nginx/tls.conf
