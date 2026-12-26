@@ -89,9 +89,8 @@ def remove_from_wishlist(request, id):
 def add_to_wishlist(request, id):
     if request.user.is_authenticated:
         product = get_object_or_404(store_models.Product, id=id, status="Published")
+        customer_models.Wishlist.objects.get_or_create(product=product, user=request.user)
         wishlist = customer_models.Wishlist.objects.filter(user=request.user)
-        if not wishlist.filter(product=product).exists():
-            customer_models.Wishlist.objects.create(product=product, user=request.user)
         return JsonResponse({"message": "Item added to wishlist", "wishlist_count": wishlist.count()})
     else:
         return JsonResponse({"message": "User is not logged in", "wishlist_count": "0"})
@@ -169,7 +168,7 @@ def delete_address(request, id):
 
 @login_required
 def profile(request):
-    # User tạo bằng createsuperuser hoặc trang quản trị chưa có Profile.
+    # Signal đã tạo Profile. get_or_create phòng trường hợp Profile bị xóa trong trang quản trị.
     profile, _ = Profile.objects.get_or_create(user=request.user)
 
     if request.method == "POST":

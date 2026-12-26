@@ -1,43 +1,45 @@
-from django.http import JsonResponse
+import json
+import logging
+from uuid import uuid4
+
+import stripe
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db import models
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
+from django.urls import reverse
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
-from django.contrib.auth.decorators import login_required
-from django.contrib import messages
-from django.db import models
-from django.conf import settings
-from django.urls import reverse
-from django.template.loader import render_to_string
-from django.core.mail import EmailMultiAlternatives
 
-from decimal import Decimal
-import logging
-
-import requests
-import stripe
-from plugin.service_fee import calculate_service_fee
-
+from customer import models as customer_models
 from plugin.form_errors import add_form_errors
 from plugin.paginate_queryset import paginate_queryset
 from plugin.rate_limit import rate_limit, user_or_ip
 from store import forms as store_forms
 from store import models as store_models
-from customer import models as customer_models
+from store.services import cart as cart_service
+from store.services import orders as order_service
+from store.services import payments as payment_service
+from store.services import pricing as pricing_service
+from store.services.errors import GatewayError, PaymentError, ServiceError
 from userauths import models as userauths_models
-from plugin.tax_calculation import tax_calculation
-
 
 logger = logging.getLogger(__name__)
-
-stripe.api_key = settings.STRIPE_SECRET_KEY
 
 # Số mã tra cứu gần nhất được nhớ trong một phiên.
 MAX_TRACKED_ITEMS = 20
 
-def clear_cart_items(request):
-    cart_id = request.session.get('cart_id')
-    if cart_id:
-        store_models.Cart.objects.filter(cart_id=cart_id).delete()
+
+def error_response(error):
+    return JsonResponse({"error": str(error)}, status=error.status)
+
+
+def get_own_order(request, order_id):
+    return get_object_or_404(store_models.Order, order_id=order_id, customer=request.user)
 
 def index(request):
     products = store_models.Product.objects.filter(status="Published")
@@ -131,124 +133,83 @@ def product_detail(request, slug):
     }
     return render(request, "store/product_detail.html", context)
 
+def cart_response(message, cart_id, item=None):
+    summary = cart_service.cart_summary(cart_id)
+    data = {
+        "message": message,
+        "total_cart_items": summary["count"],
+        "cart_sub_total": f"{summary['sub_total']:,.2f}",
+    }
+    if item is not None:
+        data["item_sub_total"] = f"{item.sub_total:,.2f}"
+    return JsonResponse(data)
+
 @require_POST
 def add_to_cart(request):
     form = store_forms.CartItemForm(request.POST)
     if not form.is_valid():
-        missing = any(not request.POST.get(name) for name in ("id", "qty", "cart_id"))
-        error = "No color or size selected" if missing else "Invalid quantity or product"
-        return JsonResponse({"error": error}, status=400)
+        return JsonResponse({"error": "Invalid quantity or product"}, status=400)
 
-    id = form.cleaned_data["id"]
-    qty = form.cleaned_data["qty"]
-    color = form.cleaned_data["color"]
-    size = form.cleaned_data["size"]
-    cart_id = form.cleaned_data["cart_id"]
-
-    request.session['cart_id'] = cart_id
-
-    # Try to fetch the product, return an error if it doesn't exist
+    cart_id = cart_service.get_or_create_cart_id(request)
     try:
-        product = store_models.Product.objects.get(status="Published", id=id)
-    except store_models.Product.DoesNotExist:
-        return JsonResponse({"error": "Product not found"}, status=404)
+        item, created = cart_service.set_cart_item(
+            cart_id=cart_id,
+            product_id=form.cleaned_data["id"],
+            qty=form.cleaned_data["qty"],
+            size=form.cleaned_data["size"],
+            color=form.cleaned_data["color"],
+            user=request.user if request.user.is_authenticated else None,
+        )
+    except ServiceError as error:
+        return error_response(error)
+    return cart_response("Item added to cart" if created else "Cart updated", cart_id, item)
 
-    # Check if the item is already in the cart
-    existing_cart_item = store_models.Cart.objects.filter(cart_id=cart_id, product=product).first()
+@require_POST
+def update_cart_item(request):
+    form = store_forms.UpdateCartItemForm(request.POST)
+    if not form.is_valid():
+        return JsonResponse({"error": "Invalid quantity or item"}, status=400)
 
-    # Check if quantity that user is adding exceed item stock qty
-    if qty > (product.stock or 0):
-        return JsonResponse({"error": "Qty exceed current stock amount"}, status=404)
-
-    # If the item is not in the cart, create a new cart entry
-    if not existing_cart_item:
-        cart = store_models.Cart()
-        cart.product = product
-        cart.qty = qty
-        cart.price = product.price
-        cart.color = color
-        cart.size = size
-        cart.sub_total = Decimal(product.price) * Decimal(qty)
-        cart.shipping = Decimal(product.shipping) * Decimal(qty)
-        cart.total = cart.sub_total + cart.shipping
-        cart.user = request.user if request.user.is_authenticated else None
-        cart.cart_id = cart_id
-        cart.save()
-
-        message = "Item added to cart"
-    else:
-        # If the item exists in the cart, update the existing entry
-        existing_cart_item.color = color
-        existing_cart_item.size = size
-        existing_cart_item.qty = qty
-        existing_cart_item.price = product.price
-        existing_cart_item.sub_total = Decimal(product.price) * Decimal(qty)
-        existing_cart_item.shipping = Decimal(product.shipping) * Decimal(qty)
-        existing_cart_item.total = existing_cart_item.sub_total +  existing_cart_item.shipping
-        existing_cart_item.user = request.user if request.user.is_authenticated else None
-        existing_cart_item.cart_id = cart_id
-        existing_cart_item.save()
-
-        message = "Cart updated"
-
-    # Count the total number of items in the cart
-    total_cart_items = store_models.Cart.objects.filter(cart_id=cart_id)
-    cart_sub_total = store_models.Cart.objects.filter(cart_id=cart_id).aggregate(sub_total = models.Sum("sub_total"))['sub_total']
-
-    # Return the response with the cart update message and total cart items
-    return JsonResponse({
-        "message": message ,
-        "total_cart_items": total_cart_items.count(),
-        "cart_sub_total": "{:,.2f}".format(cart_sub_total),
-        "item_sub_total": "{:,.2f}".format(existing_cart_item.sub_total) if existing_cart_item else "{:,.2f}".format(cart.sub_total) 
-    })
-
-def cart(request):
-    if "cart_id" in request.session:
-        cart_id = request.session['cart_id']
-    else:
-        cart_id = None
-
-    items = store_models.Cart.objects.filter(cart_id=cart_id)
-    cart_sub_total = store_models.Cart.objects.filter(cart_id=cart_id).aggregate(sub_total = models.Sum("sub_total"))['sub_total']
-    
-    addresses = None
-    if request.user.is_authenticated:
-        addresses = customer_models.Address.objects.filter(user=request.user)
-
-    if not items:
-        messages.warning(request, "No item in cart")
-        return redirect("store:index")
-
-    context = {
-        "items": items,
-        "cart_sub_total": cart_sub_total,
-        "addresses": addresses,
-    }
-    return render(request, "store/cart.html", context)
+    cart_id = cart_service.get_cart_id(request)
+    try:
+        item = cart_service.update_item_quantity(cart_id=cart_id, **form.cleaned_data)
+    except ServiceError as error:
+        return error_response(error)
+    return cart_response("Cart updated", cart_id, item)
 
 @require_POST
 def delete_cart_item(request):
     form = store_forms.DeleteCartItemForm(request.POST)
     if not form.is_valid():
-        return JsonResponse({"error": "Item or Product id not found"}, status=400)
+        return JsonResponse({"error": "Invalid item"}, status=400)
 
-    # Chỉ xóa trong giỏ của phiên hiện tại, không tin cart_id do client gửi.
-    cart_id = request.session.get("cart_id")
-    item = store_models.Cart.objects.filter(id=form.cleaned_data["item_id"], cart_id=cart_id).first()
-    if not cart_id or item is None:
-        return JsonResponse({"error": "Item not found"}, status=404)
-    item.delete()
+    cart_id = cart_service.get_cart_id(request)
+    try:
+        cart_service.delete_item(cart_id=cart_id, item_id=form.cleaned_data["item_id"])
+    except ServiceError as error:
+        return error_response(error)
+    return cart_response("Item deleted", cart_id)
 
-    # Count the total number of items in the cart
-    total_cart_items = store_models.Cart.objects.filter(cart_id=cart_id)
-    cart_sub_total = store_models.Cart.objects.filter(cart_id=cart_id).aggregate(sub_total = models.Sum("sub_total"))['sub_total']
+@never_cache  # Bấm Back phải lấy lại trang, nếu không form gửi idempotency_key của đơn cũ.
+def cart(request):
+    cart_id = cart_service.get_cart_id(request)
+    items = cart_service.refresh_cart(cart_id)
+    if not items:
+        messages.warning(request, "No item in cart")
+        return redirect("store:index")
 
-    return JsonResponse({
-        "message": "Item deleted",
-        "total_cart_items": total_cart_items.count(),
-        "cart_sub_total": "{:,.2f}".format(cart_sub_total) if cart_sub_total else 0.00
-    })
+    addresses = None
+    if request.user.is_authenticated:
+        addresses = customer_models.Address.objects.filter(user=request.user)
+
+    context = {
+        "items": items,
+        "cart_sub_total": cart_service.cart_summary(cart_id)["sub_total"],
+        "addresses": addresses,
+        # Mỗi lần mở giỏ là một ý định đặt hàng mới, còn bấm đúp thì gửi cùng một khóa.
+        "idempotency_key": uuid4().hex,
+    }
+    return render(request, "store/cart.html", context)
 
 @require_POST
 @login_required
@@ -257,243 +218,172 @@ def create_order(request):
     if not form.is_valid():
         messages.warning(request, "Please select an address to continue")
         return redirect("store:cart")
-    address = form.cleaned_data["address"]
 
-    cart_id = request.session.get('cart_id')
-    items = store_models.Cart.objects.filter(cart_id=cart_id)
-    if not cart_id or not items:
-        messages.warning(request, "No item in cart")
-        return redirect("store:index")
-
-    cart_sub_total = items.aggregate(sub_total = models.Sum("sub_total"))['sub_total']
-    cart_shipping_total = items.aggregate(shipping = models.Sum("shipping"))['shipping']
-
-    order = store_models.Order()
-    order.sub_total = cart_sub_total
-    order.customer = request.user
-    order.address = address
-    order.shipping = cart_shipping_total
-    order.tax = tax_calculation(address.country, cart_sub_total)
-    order.total = order.sub_total + order.shipping + Decimal(order.tax)
-    order.service_fee = calculate_service_fee(order.total)
-    order.total += order.service_fee
-    order.save()
-
-    for i in items:
-        store_models.OrderItem.objects.create(
-            order=order,
-            product=i.product,
-            qty=i.qty,
-            color=i.color,
-            size=i.size,
-            price=i.price,
-            sub_total=i.sub_total,
-            shipping=i.shipping,
-            tax=tax_calculation(address.country, i.sub_total),
-            total=i.total,
-            initial_total=i.total,
-            vendor=i.product.vendor
+    try:
+        order = order_service.create_order(
+            customer=request.user,
+            cart_id=cart_service.get_cart_id(request),
+            address=form.cleaned_data["address"],
+            idempotency_key=form.cleaned_data["idempotency_key"],
         )
-
-        order.vendors.add(i.product.vendor)
-
+    except ServiceError as error:
+        messages.warning(request, str(error))
+        return redirect("store:cart")
     return redirect("store:checkout", order.order_id)
+
+@require_POST
+@login_required
+def restore_cart(request, order_id):
+    """Hủy đơn chưa trả tiền và đưa hàng về giỏ, dùng cho cả "sửa đơn" và "thanh toán lại"."""
+    order = get_own_order(request, order_id)
+    try:
+        if order.payment_status != "Paid":
+            payment_service.close_stripe_session(order)
+        skipped = order_service.restore_cart(order, cart_id=cart_service.get_or_create_cart_id(request))
+    except ServiceError as error:
+        messages.warning(request, str(error))
+        return redirect("store:payment_status", order.order_id)
+
+    if skipped:
+        messages.warning(request, "Some items are no longer available and were not added back to your cart")
+    return redirect("store:cart")
 
 @login_required
 @rate_limit("coupon_apply", identify=user_or_ip)
 def coupon_apply(request, order_id):
-    logger.debug("Applying coupon to order %s", order_id)
+    order = get_own_order(request, order_id)
+    if request.method != "POST":
+        return redirect("store:checkout", order.order_id)
 
-    order = get_object_or_404(store_models.Order, order_id=order_id, customer=request.user)
-    order_items = store_models.OrderItem.objects.filter(order=order)
+    form = store_forms.CouponApplyForm(request.POST)
+    if not form.is_valid():
+        add_form_errors(request, form)
+        return redirect("store:checkout", order.order_id)
 
-    if request.method == 'POST':
-        if order.payment_status == "Paid":
-            messages.error(request, "This order has already been paid")
-            return redirect("store:checkout", order.order_id)
-
-        form = store_forms.CouponApplyForm(request.POST)
-        if not form.is_valid():
-            add_form_errors(request, form)
-            return redirect("store:checkout", order.order_id)
-        coupon_code = form.cleaned_data["coupon_code"]
-
-        # Nhiều vendor có thể đặt trùng mã, nên chỉ tìm trong các vendor có hàng trong đơn.
-        coupon = store_models.Coupon.objects.filter(
-            code=coupon_code, vendor__in=order_items.values("product__vendor")
-        ).order_by("id").first()
-        if coupon is None:
-            messages.error(request, "Coupon does not exist")
-            return redirect("store:checkout", order.order_id)
-        
-        if coupon in order.coupons.all():
-            messages.warning(request, "Coupon already activated")
-            return redirect("store:checkout", order.order_id)
-        else:
-            # Assuming coupon applies to specific vendor items, not globally
-            total_discount = 0
-            for item in order_items:
-                if coupon.vendor == item.product.vendor and coupon not in item.coupon.all():
-                    item_discount = item.total * coupon.discount / 100  # Discount for this item
-                    total_discount += item_discount
-
-                    item.coupon.add(coupon) 
-                    item.total -= item_discount
-                    item.saved += item_discount
-                    item.save()
-
-            # Apply total discount to the order after processing all items
-            if total_discount > 0:
-                order.coupons.add(coupon)
-                order.total -= total_discount
-                order.sub_total -= total_discount
-                order.saved += total_discount
-                order.save()
-        
+    try:
+        if order.payment_status == "Processing":
+            # Phiên Stripe đang mở mang số tiền cũ.
+            payment_service.close_stripe_session(order)
+        pricing_service.apply_coupon(
+            order_id=order.order_id, customer=request.user, code=form.cleaned_data["coupon_code"]
+        )
+    except ServiceError as error:
+        messages.error(request, str(error))
+    else:
         messages.success(request, "Coupon Activated")
-
     return redirect("store:checkout", order.order_id)
 
 @login_required
 def checkout(request, order_id):
-    order = get_object_or_404(store_models.Order, order_id=order_id, customer=request.user)
-    
+    order = get_own_order(request, order_id)
+    if order.payment_status != "Processing":
+        return redirect("store:payment_status", order.order_id)
+
     context = {
         "order": order,
-        "stripe_public_key": settings.STRIPE_PUBLIC_KEY,
         "paypal_client_id": settings.PAYPAL_CLIENT_ID,
     }
-
     return render(request, "store/checkout.html", context)
 
-@csrf_exempt
+@require_POST
+@login_required
 def stripe_payment(request, order_id):
-    order = store_models.Order.objects.get(order_id=order_id)
-    stripe.api_key = settings.STRIPE_SECRET_KEY
+    order = get_own_order(request, order_id)
+    verify_url = request.build_absolute_uri(reverse("store:stripe_payment_verify", args=[order.order_id]))
+    try:
+        session = payment_service.create_stripe_session(
+            order,
+            success_url=verify_url + "?session_id={CHECKOUT_SESSION_ID}",
+            cancel_url=request.build_absolute_uri(reverse("store:checkout", args=[order.order_id])),
+        )
+    except PaymentError as error:
+        return error_response(error)
+    return JsonResponse({"sessionId": session["id"], "url": session["url"]})
 
-    checkout_session = stripe.checkout.Session.create(
-        customer_email = order.address.email,
-        payment_method_types=['card'],
-        line_items = [
-            {
-                'price_data': {
-                    'currency': 'USD',
-                    'product_data': {
-                        'name': order.address.full_name
-                    },
-                    'unit_amount': int(order.total * 100)
-                },
-                'quantity': 1
-            }
-        ],
-        mode = 'payment',
-        success_url = request.build_absolute_uri(reverse("store:stripe_payment_verify", args=[order.order_id])) + "?session_id={CHECKOUT_SESSION_ID}" + "&payment_method=Stripe",
-        cancel_url = request.build_absolute_uri(reverse("store:stripe_payment_verify", args=[order.order_id]))
-    )
-
-    logger.info("Stripe checkout session created for order %s", order.order_id)
-    return JsonResponse({"sessionId": checkout_session.id})
-
+@login_required
 def stripe_payment_verify(request, order_id):
-    order = store_models.Order.objects.get(order_id=order_id)
-
+    """Trang Stripe chuyển khách về. Webhook thường đã ghi kết quả, nếu chưa thì hỏi lại Stripe."""
+    order = get_own_order(request, order_id)
     session_id = request.GET.get("session_id")
-    if not session_id:
-        return redirect(f"/payment_status/{order.order_id}/?payment_status=failed")
-    session = stripe.checkout.Session.retrieve(session_id)
+    if order.payment_status != "Paid" and session_id:
+        try:
+            payment_service.verify_stripe_session(order, session_id)
+        except PaymentError as error:
+            messages.error(request, str(error))
+    return redirect("store:payment_status", order.order_id)
 
-    if session.payment_status == "paid":
-        if order.payment_status == "Processing":
-            order.payment_status = "Paid"
-            order.payment_method = "Stripe"
-            order.save()
-            clear_cart_items(request)
-            customer_models.Notifications.objects.create(type="New Order", user=request.user)
-            customer_merge_data = {
-                'order': order,
-                'order_items': order.order_items(),
-            }
-            subject = "New Order!"
-            text_body = render_to_string("email/order/customer/customer_new_order.txt", customer_merge_data)
-            html_body = render_to_string("email/order/customer/customer_new_order.html", customer_merge_data)
+@require_POST
+@login_required
+def paypal_create_order(request, order_id):
+    order = get_own_order(request, order_id)
+    try:
+        return JsonResponse({"paypal_order_id": payment_service.create_paypal_order(order)})
+    except PaymentError as error:
+        return error_response(error)
 
-            msg = EmailMultiAlternatives(
-                subject=subject, from_email=settings.FROM_EMAIL,
-                to=[order.address.email], body=text_body
-            )
-            msg.attach_alternative(html_body, "text/html")
-            msg.send()
+@require_POST
+@login_required
+def paypal_capture_order(request, order_id):
+    order = get_own_order(request, order_id)
+    try:
+        order = payment_service.capture_paypal_order(order, request.POST.get("paypal_order_id", ""))
+    except PaymentError as error:
+        return error_response(error)
+    return JsonResponse({
+        "payment_status": order.payment_status,
+        "redirect_url": reverse("store:payment_status", args=[order.order_id]),
+    })
 
-            # Send Order Emails to Vendors
-            for item in order.order_items():
-                
-                vendor_merge_data = {
-                    'item': item,
-                }
-                subject = "New Order!"
-                text_body = render_to_string("email/order/vendor/vendor_new_order.txt", vendor_merge_data)
-                html_body = render_to_string("email/order/vendor/vendor_new_order.html", vendor_merge_data)
+def handle_webhook(handler, event):
+    """
+    200 khi sự kiện đã được xử lý hoặc không thể khớp với đơn (gửi lại cũng vô ích).
+    503 khi cổng thanh toán tạm thời không trả lời, để cổng gửi lại sau.
+    """
+    try:
+        handler(event)
+    except GatewayError:
+        return HttpResponse(status=503)
+    except PaymentError as error:
+        logger.warning("Payment webhook ignored: %s", error)
+    return HttpResponse(status=200)
 
-                msg = EmailMultiAlternatives(
-                    subject=subject, from_email=settings.FROM_EMAIL,
-                    to=[item.vendor.email], body=text_body
-                )
-                msg.attach_alternative(html_body, "text/html")
-                msg.send()
+# Webhook do máy chủ của cổng thanh toán gọi nên không có CSRF token. Chữ ký thay cho CSRF.
+@csrf_exempt
+@require_POST
+def stripe_webhook(request):
+    if not settings.STRIPE_WEBHOOK_SECRET:
+        # Khóa rỗng thì ai cũng ký được, nên phải từ chối.
+        logger.error("STRIPE_WEBHOOK_SECRET is not configured")
+        return HttpResponse(status=503)
+    try:
+        event = stripe.Webhook.construct_event(
+            request.body, request.headers.get("Stripe-Signature", ""), settings.STRIPE_WEBHOOK_SECRET
+        )
+    except (ValueError, stripe.error.SignatureVerificationError):
+        return HttpResponse(status=400)
+    return handle_webhook(payment_service.handle_stripe_event, event)
 
-            return redirect(f"/payment_status/{order.order_id}/?payment_status=paid")
-    
-    return redirect(f"/payment_status/{order.order_id}/?payment_status=failed")
-    
-def get_paypal_access_token():
-    token_url = 'https://api.sandbox.paypal.com/v1/oauth2/token'
-    data = {'grant_type': 'client_credentials'}
-    auth = (settings.PAYPAL_CLIENT_ID, settings.PAYPAL_SECRET_ID)
-    response = requests.post(token_url, data=data, auth=auth)
-
-    if response.status_code == 200:
-        return response.json()['access_token']
-    else:
-        raise Exception(f'Failed to get access token from PayPal. Status code: {response.status_code}') 
-
-def paypal_payment_verify(request, order_id):
-    order = store_models.Order.objects.get(order_id=order_id)
-
-    transaction_id = request.GET.get("transaction_id")
-    if not transaction_id:
-        return redirect(f"/payment_status/{order.order_id}/?payment_status=failed")
-    paypal_api_url = f'https://api-m.sandbox.paypal.com/v2/checkout/orders/{transaction_id}'
-    headers = {
-        'Content-Type': 'application/json',
-        'Authorization': f'Bearer {get_paypal_access_token()}',
-    }
-    response = requests.get(paypal_api_url, headers=headers)
-
-    if response.status_code == 200:
-        paypal_order_data = response.json()
-        paypal_payment_status = paypal_order_data['status']
-        if paypal_payment_status == 'COMPLETED':
-            if order.payment_status == "Processing":
-                order.payment_status = "Paid"
-                payment_method = request.GET.get("payment_method")
-                order.payment_method = payment_method
-                order.save()
-                clear_cart_items(request)
-            return redirect(f"/payment_status/{order.order_id}/?payment_status=paid")
-        return redirect(f"/payment_status/{order.order_id}/?payment_status=failed")
-    else:
-        return redirect(f"/payment_status/{order.order_id}/?payment_status=failed")
+@csrf_exempt
+@require_POST
+def paypal_webhook(request):
+    if not settings.PAYPAL_WEBHOOK_ID:
+        logger.error("PAYPAL_WEBHOOK_ID is not configured")
+        return HttpResponse(status=503)
+    try:
+        event = json.loads(request.body)
+    except ValueError:
+        return HttpResponse(status=400)
+    try:
+        if not isinstance(event, dict) or not payment_service.is_valid_paypal_webhook(request.headers, request.body):
+            return HttpResponse(status=400)
+    except GatewayError:
+        return HttpResponse(status=503)
+    return handle_webhook(payment_service.handle_paypal_event, event)
 
 @login_required
 def payment_status(request, order_id):
-    order = get_object_or_404(store_models.Order, order_id=order_id, customer=request.user)
-    payment_status = request.GET.get("payment_status")
-
-    context = {
-        "order": order,
-        "payment_status": payment_status
-    }
-    return render(request, "store/payment_status.html", context)
+    # Trạng thái luôn đọc từ database, không nhận từ URL.
+    return render(request, "store/payment_status.html", {"order": get_own_order(request, order_id)})
 
 def filter_products(request):
     products = store_models.Product.objects.filter(status="Published")
@@ -520,7 +410,7 @@ def filter_products(request):
 
     # Apply rating filtering
     if rating:
-        products = products.filter(reviews__rating__in=rating).distinct()
+        products = products.filter(reviews__rating__in=rating, reviews__active=True).distinct()
 
     
 
@@ -552,11 +442,11 @@ def filter_products(request):
     return JsonResponse({'html': html, 'product_count': products.count()})
 
 def find_tracked_items(code):
-    """item_id không unique và tracking_id do vendor tự nhập, nên một mã có thể khớp nhiều món."""
+    """tracking_id do vendor tự nhập, nên một mã có thể khớp nhiều món."""
     return (
         store_models.OrderItem.objects
         .filter(models.Q(item_id=code) | models.Q(tracking_id=code))
-        .select_related("order__address", "order__customer", "product")
+        .select_related("order__customer", "product")
     )
 
 @rate_limit("order_tracker")

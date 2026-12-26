@@ -77,6 +77,35 @@ uv run python manage.py runserver
 
 `media/` không nằm trong Git. Ảnh sản phẩm cần được upload lại qua trang quản trị, hoặc chép từ máy khác.
 
+## Thanh toán và đơn hàng
+
+### Webhook
+
+Đơn được chuyển sang `Paid` từ webhook, kể cả khi khách đóng tab sau khi trả tiền. Thiếu khóa thì webhook trả 503.
+
+| Cổng | URL | Sự kiện cần đăng ký | Biến |
+|---|---|---|---|
+| Stripe | `/webhooks/stripe/` | `checkout.session.completed`, `checkout.session.expired`, `payment_intent.payment_failed` | `STRIPE_WEBHOOK_SECRET` |
+| PayPal | `/webhooks/paypal/` | `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.DENIED` | `PAYPAL_WEBHOOK_ID` |
+
+`payment_intent.payment_failed` (thẻ bị từ chối) chỉ được ghi log: phiên Stripe vẫn mở để khách nhập thẻ khác. Kho chỉ được hoàn khi phiên hết hạn hoặc bởi lệnh bên dưới.
+
+Mỗi tài khoản có tối đa `MAX_UNPAID_ORDERS_PER_USER` đơn chưa trả (mặc định 3). Đơn có tổng dưới $0.50 không thanh toán online được.
+
+Thử Stripe webhook trên máy local bằng [Stripe CLI](https://docs.stripe.com/stripe-cli), lệnh này in ra `STRIPE_WEBHOOK_SECRET` dùng cho local:
+
+```bash
+stripe listen --forward-to 127.0.0.1:8000/webhooks/stripe/
+```
+
+### Hủy đơn quá hạn thanh toán
+
+Kho bị trừ ngay khi tạo đơn. Lệnh sau hủy các đơn chưa trả tiền quá `ORDER_PAYMENT_TIMEOUT_MINUTES` phút và hoàn kho. Cần chạy định kỳ bằng cron, ví dụ mỗi 10 phút:
+
+```bash
+uv run python manage.py expire_unpaid_orders
+```
+
 ## Kiểm tra code
 
 ```bash

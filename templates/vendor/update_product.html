@@ -66,6 +66,7 @@
                                             <div class="mb-3">
                                                 <label for="productPrice" class="form-label">Stock</label>
                                                 <input name="stock" value="{{ form.stock.value|default_if_none:'' }}" min="0" step="1" id="productPrice" class="form-control rounded" type="number" placeholder="Stock Count" />
+                                                <input type="hidden" name="initial_stock" value="{{ form.initial.stock }}" />
                                             </div>
                                         </div>
 

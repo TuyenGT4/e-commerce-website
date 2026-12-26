@@ -42,8 +42,8 @@ def register_view(request):
 
             with transaction.atomic():
                 user = form.save()
-                userauths_models.Profile.objects.create(
-                    user=user,
+                # Profile được signal post_save tạo sẵn.
+                userauths_models.Profile.objects.filter(user=user).update(
                     full_name=full_name,
                     mobile=form.cleaned_data['mobile'],
                     user_type=user_type,

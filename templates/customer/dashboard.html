@@ -78,8 +78,10 @@
                             <div class="olh_flex">
                                 <a href="{% url 'customer:order_detail' order.order_id %}" class="btn btn-sm bg-primary rounded text-white">View Order <i class="fas fa-arrow-right ms-2"></i></a>
                                 
-                                {% if order.payment_status == "Failed" %}
+                                {% if order.payment_status == "Failed" and order.order_status != "Cancelled" %}
                                     <a href="{% url 'store:checkout' order.order_id %}" class="btn btn-sm bg-danger rounded text-white">Retry Payment <i class="fas fa-rotate ms-2"></i></a>
+                                {% elif order.payment_status == "Processing" and order.order_status != "Cancelled" %}
+                                    <a href="{% url 'store:checkout' order.order_id %}" class="btn btn-sm bg-success rounded text-white">Complete Payment <i class="fas fa-arrow-right ms-2"></i></a>
                                 {% endif %}
                                     
                             </div>
@@ -95,7 +97,7 @@
                                                 <a href="{% url 'store:product_detail' item.product.slug %}"><img src="{{item.product.image.url}}" width="75" class="img-fluid rounded" alt="" /></a>
                                             </div>
                                             <div class="cart_single_caption pl-3">
-                                                <h4 class="product_title fs-sm ft-medium mb-1 lh-1"> <a href="{% url 'store:product_detail' item.product.slug %}">{{item.product.name}}</a></h4>
+                                                <h4 class="product_title fs-sm ft-medium mb-1 lh-1"> <a href="{% url 'store:product_detail' item.product.slug %}">{{item.product_title}}</a></h4>
                                                 <p class="mb-2">
                                                     <span class="text-dark medium">Vendor: {{item.product.vendor.profile.full_name}}</span> <br />
                                                     

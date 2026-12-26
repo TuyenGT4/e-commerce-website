@@ -43,8 +43,12 @@ TRUSTED_PROXY_COUNT = 0
 # Ghi đè khóa thật nếu máy dev có .env, để test không bao giờ gọi dịch vụ thật.
 STRIPE_PUBLIC_KEY = "pk_test_dummy"
 STRIPE_SECRET_KEY = "sk_test_dummy"
+STRIPE_WEBHOOK_SECRET = "whsec_test_dummy"
 PAYPAL_CLIENT_ID = "dummy"
 PAYPAL_SECRET_ID = "dummy"
+PAYPAL_WEBHOOK_ID = "dummy-webhook-id"
+PAYPAL_MODE = "sandbox"
+PAYPAL_API_BASE_URL = "https://api-m.sandbox.paypal.com"
 RECAPTCHA_PUBLIC_KEY = "dummy"
 RECAPTCHA_PRIVATE_KEY = "dummy"
 ANYMAIL = {}

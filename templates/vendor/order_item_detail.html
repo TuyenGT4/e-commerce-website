@@ -23,7 +23,7 @@
                                             <a href="{% url 'store:product_detail' item.product.slug %}"><img src="{{item.product.image.url}}" width="75" class="img-fluid rounded" alt="" /></a>
                                         </div>
                                         <div class="cart_single_caption pl-3">
-                                            <h4 class="product_title fs-sm ft-medium mb-1 lh-1"> <a href="{% url 'store:product_detail' item.product.slug %}">{{item.product.name}}</a></h4>
+                                            <h4 class="product_title fs-sm ft-medium mb-1 lh-1"> <a href="{% url 'store:product_detail' item.product.slug %}">{{item.product_title}}</a></h4>
                                             <p class="mb-2">
                                                 <span class="text-dark medium">Vendor: {{item.vendor.profile.full_name}}</span> <br />
                                                 

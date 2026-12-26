@@ -212,10 +212,32 @@ RATE_LIMITS = {
 # Stripe API Keys 
 STRIPE_PUBLIC_KEY = env("STRIPE_PUBLIC_KEY", "")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", "")
+# Để trống thì /webhooks/stripe/ từ chối mọi request, vì không xác minh được chữ ký.
+STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", "")
 
 # Paypal API Keys 
 PAYPAL_CLIENT_ID = env('PAYPAL_CLIENT_ID', '')
 PAYPAL_SECRET_ID = env('PAYPAL_SECRET_ID', '')
+PAYPAL_WEBHOOK_ID = env('PAYPAL_WEBHOOK_ID', '')
+PAYPAL_MODE = env('PAYPAL_MODE', 'sandbox').strip().lower()
+PAYPAL_API_URLS = {
+    'sandbox': 'https://api-m.sandbox.paypal.com',
+    'live': 'https://api-m.paypal.com',
+}
+if PAYPAL_MODE not in PAYPAL_API_URLS:
+    raise ImproperlyConfigured("PAYPAL_MODE phải là 'sandbox' hoặc 'live'.")
+PAYPAL_API_BASE_URL = PAYPAL_API_URLS[PAYPAL_MODE]
+
+# Đơn chưa trả tiền giữ hàng trong bao nhiêu phút. Stripe yêu cầu tối thiểu 30.
+# Phiên Stripe hết hạn sau khoảng này, các đơn còn lại do lệnh expire_unpaid_orders dọn.
+ORDER_PAYMENT_TIMEOUT_MINUTES = env.int('ORDER_PAYMENT_TIMEOUT_MINUTES', 60)
+if not 30 <= ORDER_PAYMENT_TIMEOUT_MINUTES <= 1438:
+    raise ImproperlyConfigured("ORDER_PAYMENT_TIMEOUT_MINUTES phải trong khoảng 30 đến 1438.")
+
+# Số đơn chưa trả tiền tối đa của một tài khoản, để một người không giữ hết kho.
+MAX_UNPAID_ORDERS_PER_USER = env.int('MAX_UNPAID_ORDERS_PER_USER', 3)
+if MAX_UNPAID_ORDERS_PER_USER < 1:
+    raise ImproperlyConfigured("MAX_UNPAID_ORDERS_PER_USER phải từ 1 trở lên.")
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

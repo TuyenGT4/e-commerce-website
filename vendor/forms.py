@@ -3,6 +3,8 @@ from django import forms
 from plugin.image_upload import SafeImageField
 from store.models import RATING, Coupon, Gallery, Order, OrderItem, Product, Review, Variant, VariantItem
 
+DATETIME_INPUT = forms.DateTimeInput(attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M")
+
 
 class ProductForm(forms.ModelForm):
     """Giá trị âm bị chặn bởi validator của model, mô tả được lọc HTML trong Product.save()."""
@@ -52,18 +54,37 @@ class VariantItemForm(forms.ModelForm):
         fields = ["title", "content"]
 
 
-class CouponForm(forms.ModelForm):
+class CouponUpdateForm(forms.ModelForm):
+    """`instance.vendor` phải được gán trước, vì mã chỉ cần khác nhau trong cùng một vendor."""
+
+    valid_from = forms.DateTimeField(required=False, widget=DATETIME_INPUT)
+    valid_to = forms.DateTimeField(required=False, widget=DATETIME_INPUT)
+    max_uses = forms.IntegerField(min_value=1, max_value=2_147_483_647, required=False)
+
+    class Meta:
+        model = Coupon
+        fields = ["code", "is_active", "valid_from", "valid_to", "max_uses"]
+
+    def clean_code(self):
+        code = Coupon.normalize_code(self.cleaned_data["code"])
+        if Coupon.objects.filter(vendor=self.instance.vendor, code=code).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError("You already have a coupon with this code")
+        return code
+
+    def clean(self):
+        cleaned_data = super().clean()
+        start, end = cleaned_data.get("valid_from"), cleaned_data.get("valid_to")
+        if start and end and end <= start:
+            self.add_error("valid_to", "The end date must be after the start date")
+        return cleaned_data
+
+
+class CouponForm(CouponUpdateForm):
     discount = forms.IntegerField(min_value=1, max_value=100)
 
-    class Meta:
-        model = Coupon
-        fields = ["code", "discount"]
-
-
-class CouponCodeForm(forms.ModelForm):
-    class Meta:
-        model = Coupon
-        fields = ["code"]
+    class Meta(CouponUpdateForm.Meta):
+        # Coupon mới luôn đang hoạt động, vendor tắt nó ở form cập nhật.
+        fields = ["code", "discount", "valid_from", "valid_to", "max_uses"]
 
 
 class OrderStatusForm(forms.ModelForm):

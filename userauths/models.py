@@ -62,12 +62,12 @@ class Profile(models.Model):
 
 class ContactMessage(models.Model):
     full_name = models.CharField(max_length=255, null=True, blank=True)
-    email = models.CharField(max_length=255, null=True, blank=True)
+    email = models.EmailField(max_length=255, null=True, blank=True)
     subject = models.CharField(max_length=255, null=True, blank=True)
     message = models.TextField(null=True, blank=True)
     date = models.DateTimeField(default=timezone.now)
     def __str__(self):
-        return self.full_name
+        return self.full_name or "Contact message"
     
     class Meta:
         ordering = ['-date']

@@ -1,6 +1,9 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from plugin.image_upload import SafeImageAdminMixin
 from store import models as store_models
+from store.services import payments
+from store.services.errors import PaymentError
+from store.services.orders import fail_order
 
 class GalleryInline(SafeImageAdminMixin, admin.TabularInline):
     model = store_models.Gallery
@@ -42,14 +45,34 @@ class CartAdmin(admin.ModelAdmin):
     list_filter = ['date', 'product']
 
 class CouponAdmin(admin.ModelAdmin):
-    list_display = ['code', 'vendor', 'discount']
+    list_display = ['code', 'vendor', 'discount', 'is_active', 'valid_to', 'used_count', 'max_uses']
+    list_filter = ['is_active']
+    readonly_fields = ['used_count']
     search_fields = ['code', 'vendor__username']
 
 class OrderAdmin(admin.ModelAdmin):
     list_display = ['order_id', 'customer', 'total', 'payment_status', 'order_status', 'payment_method', 'date']
-    list_editable = ['payment_status', 'order_status', 'payment_method']
-    search_fields = ['order_id', 'customer__username']
-    list_filter = ['payment_status', 'order_status']
+    list_editable = ['order_status']
+    search_fields = ['order_id', 'payment_id', 'customer__username']
+    # Đơn Paid tạo sau bản nâng cấp mà inventory_reserved = False là trả tiền muộn khi kho đã hết, cần xử lý tay.
+    list_filter = ['payment_status', 'order_status', 'inventory_reserved']
+    # Sửa tay trạng thái thanh toán sẽ bỏ qua bước hoàn kho, nên dùng action bên dưới.
+    readonly_fields = [
+        'payment_status', 'payment_method', 'payment_id', 'inventory_reserved', 'stripe_session_id', 'paypal_order_id',
+    ]
+    actions = ['mark_failed_and_restock']
+
+    @admin.action(description="Cancel unpaid orders and return their items to stock", permissions=['change'])
+    def mark_failed_and_restock(self, request, queryset):
+        failed = 0
+        for order in queryset:
+            try:
+                payments.close_stripe_session(order)
+            except PaymentError as error:
+                self.message_user(request, f"{order.order_id}: {error}", messages.ERROR)
+                continue
+            failed += fail_order(order.pk)
+        self.message_user(request, f"{failed} unpaid orders were cancelled")
 
 class OrderItemAdmin(admin.ModelAdmin):
     list_display = ['item_id', 'order', 'product', 'qty', 'price', 'total']

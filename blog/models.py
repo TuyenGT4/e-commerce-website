@@ -33,7 +33,7 @@ class Blog(models.Model):
     likes = models.ManyToManyField(userauths_models.User, blank=True, related_name="likes")
     views = models.PositiveIntegerField(default=0)
     is_featured = models.BooleanField(default=False)
-    date = models.DateTimeField(auto_now=True)
+    date = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
         if not self.slug:

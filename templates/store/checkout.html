@@ -1,11 +1,5 @@
 {% extends 'partials/base.html' %}{% load static %}{% load humanize %}{%block content %}
 
-<style>
-  .razorpay-payment-button {
-    display: none;
-  }
-</style>
-
 <div class="gray py-3">
   <div class="container">
     <div class="row">
@@ -54,7 +48,7 @@
                   style="width: 100px; height: 100px; object-fit: cover"
                 />
                 <div class="p-2">
-                  <h5>{{item.product.name}}</h5>
+                  <h5>{{item.product_title}}</h5>
                   <p class="mb-0 mt-0">Price: ${{item.price}}</p>
                   <p class="mb-0 mt-0">
                     Vendor: {{item.product.vendor.profile.full_name}}
@@ -73,13 +67,6 @@
               <div class="col-lg-2">
                 <p class="mb-1">Price</p>
                 <h4 class="fs-3 mb-0">${{item.sub_total}}</h4>
-              </div>
-              <div class="col-lg-2">
-                <a
-                  href="{% url 'store:cart' %}"
-                  class="btn bg-primary text-white btn-sm rounded"
-                  ><i class="fas fa-edit"></i
-                ></a>
               </div>
             </div>
           </div>
@@ -100,32 +87,33 @@
                 <div class="card-wrap-body px-3 py-3">
                   <p class="mb-0">
                     <span class="fw-bold">Full Name: </span
-                    >{{order.address.full_name}}
+                    >{{order.full_name}}
                   </p>
                   <p class="mb-0">
-                    <span class="fw-bold">Email: </span>{{order.address.email}}
+                    <span class="fw-bold">Email: </span>{{order.email}}
                   </p>
                   <p class="mb-0">
                     <span class="fw-bold">Mobile: </span
-                    >{{order.address.mobile}}
+                    >{{order.mobile}}
                   </p>
                   <p class="mb-0">
                     <span class="fw-bold">Address: </span
-                    >{{order.address.address}}
+                    >{{order.address}}
                   </p>
                   <p class="mb-0">
-                    <span class="fw-bold">City: </span> {{order.address.city}}
+                    <span class="fw-bold">City: </span> {{order.town_city}}
                   </p>
                   <p class="mb-0">
-                    <span class="fw-bold">State: </span> {{order.address.state}}
+                    <span class="fw-bold">State: </span> {{order.state}}
                   </p>
                   <p class="mb-3">
                     <span class="fw-bold">Country: </span>
-                    {{order.address.country}}
+                    {{order.country}}
                   </p>
-                  <a href="{% url 'store:cart' %}" class="mt-3 text-primary"
-                    >Change Shipping Address <i class="fas fa-edit ms-1"></i
-                  ></a>
+                  <form action="{% url 'store:restore_cart' order.order_id %}" method="POST">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-link p-0 text-primary">Edit cart or address <i class="fas fa-edit ms-1"></i></button>
+                  </form>
                 </div>
               </div>
             </div>
@@ -214,93 +202,74 @@
   </div>
 </section>
 
-<script src="https://www.paypal.com/sdk/js?client-id={{paypal_client_id}}&currency=USD"></script>
-<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
-<script src="https://js.stripe.com/v3/"></script>
+<script src="https://www.paypal.com/sdk/js?client-id={{paypal_client_id|urlencode}}&currency=USD"></script>
 
 <script>
-  var stripe = Stripe("{{stripe_public_key}}");
-  var checkoutButton = document.getElementById("stripe-payment");
+  const csrfToken = "{{ csrf_token }}";
 
-  try {
-    checkoutButton.addEventListener("click", function () {
-      var email = "{{order.address.email}}";
-
-      checkoutButton.innerHTML =
-        "Processing <i class='fas fa-spinner fa-spin'></i>";
-
-      fetch("/stripe_payment/{{order.order_id}}/", {
-        method: "POST",
-        body: JSON.stringify({ email: email }),
-      })
-        .then(function (response) {
-          console.log(response);
-          console.log(stripe);
-          return response.json();
-        })
-        .then(function (session) {
-          return stripe.redirectToCheckout({ sessionId: session.sessionId });
-        })
-        .then(function (result) {
-          if (result.error) {
-            alert(result.error.message);
-          }
-        })
-        .catch(function (error) {
-          console.log("Error: ", error);
-        });
+  // Số tiền không bao giờ được gửi từ trình duyệt. Server tự đọc từ đơn hàng.
+  async function postPayment(url, fields = {}) {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "X-CSRFToken": csrfToken },
+      body: new URLSearchParams(fields),
     });
-  } catch (error) {
-    console.log(error);
+    const isJson = (response.headers.get("Content-Type") || "").includes("application/json");
+    if (!isJson) {
+      throw new Error("Your session has expired, please reload the page");
+    }
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error);
+    }
+    return data;
   }
-</script>
 
-<script>
-  function initPayPalButton() {
+  const stripeButton = document.getElementById("stripe-payment");
+  const stripeButtonContent = stripeButton.innerHTML;
+
+  stripeButton.addEventListener("click", async function () {
+    stripeButton.disabled = true;
+    stripeButton.innerHTML = "Processing <i class='fas fa-spinner fa-spin'></i>";
+    try {
+      const session = await postPayment("{% url 'store:stripe_payment' order.order_id %}");
+      window.location.href = session.url;
+    } catch (error) {
+      alert(error.message);
+      stripeButton.disabled = false;
+      stripeButton.innerHTML = stripeButtonContent;
+    }
+  });
+
+  // Quay lại bằng nút Back: trình duyệt có thể khôi phục trang với nút đang bị khóa.
+  window.addEventListener("pageshow", function () {
+    stripeButton.disabled = false;
+    stripeButton.innerHTML = stripeButtonContent;
+  });
+
+  if (window.paypal) {
     paypal
       .Buttons({
-        style: {
-          shape: "rect",
-          color: "gold",
-          layout: "vertical",
-          label: "paypal",
+        style: { shape: "rect", color: "gold", layout: "vertical", label: "paypal" },
+
+        createOrder: async function () {
+          const data = await postPayment("{% url 'store:paypal_create_order' order.order_id %}");
+          return data.paypal_order_id;
         },
 
-        createOrder: function (data, actions) {
-          return actions.order.create({
-            purchase_units: [
-              {
-                amount: {
-                  currency_code: "USD",
-                  value: "{{order.total}}",
-                },
-              },
-            ],
+        onApprove: async function (data) {
+          const result = await postPayment("{% url 'store:paypal_capture_order' order.order_id %}", {
+            paypal_order_id: data.orderID,
           });
+          window.location.href = result.redirect_url;
         },
 
-        onApprove: function (data, actions) {
-          return actions.order.capture().then(function (orderData) {
-            console.log(
-              "Capture result",
-              orderData,
-              JSON.stringify(orderData, null, 2),
-            );
-
-            const element = document.getElementById("paypal-button-container");
-            element.innerHTML = "";
-            element.innerHTML = "<h5>Verifying payment...</h5>";
-            window.location.href = `/paypal_payment_verify/{{order.order_id}}/?transaction_id=${orderData.id}&payment_method=PayPal`; // Replace with your actual order ID
-          });
-        },
-
-        onError: function (err) {
-          console.log(err);
+        onError: function (error) {
+          alert(error.message || "PayPal is not available right now, please try again");
         },
       })
       .render("#paypal-button-container");
   }
-  initPayPalButton();
 </script>
 
 {% endblock content %}

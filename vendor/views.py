@@ -2,6 +2,7 @@ from django.http import JsonResponse
 from django.shortcuts import redirect, render, get_object_or_404
 from django.contrib import messages
 from django.db import models, transaction
+from django.db.models.deletion import ProtectedError
 from django.db.models.functions import TruncMonth
 from django.db.models import Count, Prefetch
 from django.views.decorators.http import require_POST
@@ -177,7 +178,7 @@ def coupons(request):
 def update_coupon(request, id):
     coupon = get_object_or_404(store_models.Coupon, vendor=request.user, id=id)
 
-    form = vendor_forms.CouponCodeForm(request.POST, instance=coupon)
+    form = vendor_forms.CouponUpdateForm(request.POST, instance=coupon)
     if form.is_valid():
         form.save()
         messages.success(request, "Coupon updated")
@@ -198,11 +199,9 @@ def delete_coupon(request, id):
 @require_POST
 @vendor_required
 def create_coupon(request):
-    form = vendor_forms.CouponForm(request.POST)
+    form = vendor_forms.CouponForm(request.POST, instance=store_models.Coupon(vendor=request.user))
     if form.is_valid():
-        coupon = form.save(commit=False)
-        coupon.vendor = request.user
-        coupon.save()
+        form.save()
         messages.success(request, "Coupon created")
     else:
         add_form_errors(request, form)
@@ -371,6 +370,17 @@ def save_variant_items(variant, post, index):
     return None
 
 
+def keep_sold_stock(product, initial_stock):
+    """
+    Kho có thể đã bị đơn hàng trừ trong lúc vendor mở form. Chỉ áp phần vendor thay đổi
+    (giá trị gửi lên trừ giá trị lúc mở form) vào kho hiện tại.
+    """
+    if not product.pk or not (initial_stock or "").isdecimal():
+        return
+    current = store_models.Product.objects.select_for_update().values_list("stock", flat=True).get(pk=product.pk)
+    product.stock = max(current + product.stock - int(initial_stock), 0)
+
+
 def save_product_changes(product_form, gallery_forms, post):
     """Lưu tất cả hoặc không lưu gì. Trả về form lỗi đầu tiên, hoặc None nếu thành công."""
     for form in (product_form, *gallery_forms):
@@ -378,6 +388,7 @@ def save_product_changes(product_form, gallery_forms, post):
             return form
 
     with transaction.atomic():
+        keep_sold_stock(product_form.instance, post.get("initial_stock"))
         product = product_form.save()
         error_form = save_variants(product, post)
         if error_form:
@@ -456,7 +467,12 @@ def delete_product_image(request, product_id, image_id):
 @vendor_required
 def delete_product(request, product_id):
     product = get_object_or_404(store_models.Product, id=product_id, vendor=request.user)
-    product.delete()
-
-    messages.success(request, "Product deleted")
+    try:
+        product.delete()
+    except ProtectedError:
+        # Đơn hàng cũ còn tham chiếu tới sản phẩm, nên chỉ ngừng bán.
+        store_models.Product.objects.filter(pk=product.pk).update(status="Disabled")
+        messages.warning(request, "This product has existing orders, so it was disabled instead of deleted")
+    else:
+        messages.success(request, "Product deleted")
     return redirect("vendor:products")

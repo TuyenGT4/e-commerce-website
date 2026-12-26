@@ -13,15 +13,21 @@ from vendor.models import Vendor
 PASSWORD = "StrongPass123!"
 
 
+def set_user_type(user, user_type):
+    """Profile do signal tạo sẵn khi tạo User."""
+    Profile.objects.filter(user=user).update(user_type=user_type)
+    user.refresh_from_db()
+
+
 def make_customer(email="customer@example.com"):
     user = User.objects.create_user(username=email.split("@")[0], email=email, password=PASSWORD)
-    Profile.objects.create(user=user, user_type="Customer")
+    set_user_type(user, "Customer")
     return user
 
 
 def make_vendor(email="vendor@example.com"):
     user = User.objects.create_user(username=email.split("@")[0], email=email, password=PASSWORD)
-    Profile.objects.create(user=user, user_type="Vendor")
+    set_user_type(user, "Vendor")
     Vendor.objects.create(user=user, store_name=f"Shop {user.username}")
     return user
 
@@ -38,7 +44,11 @@ def make_order(customer, *products, payment_status="Paid", **address_fields):
         **{"full_name": "Secret Buyer", "email": "buyer@example.com", "mobile": "+84 987 654 321",
            "address": "1 Secret Street", "city": "Hanoi", "country": "Vietnam", **address_fields},
     )
-    order = Order.objects.create(customer=customer, address=address, payment_status=payment_status, total=100)
+    order = Order.objects.create(
+        customer=customer, customer_address=address, payment_status=payment_status, total=100, sub_total=100,
+        full_name=address.full_name, email=address.email, mobile=address.mobile, address=address.address,
+        town_city=address.city, country=address.country,
+    )
     for product in products:
         OrderItem.objects.create(
             order=order, product=product, vendor=product.vendor, qty=1, price=product.price,

@@ -23,12 +23,17 @@
                                     <div class="mt-3">
                                         <p class="mt-2 mb-0">
                                             <span class="me-2 fw-bold"> Discount: <span class="fw-light">{{c.discount}}% Discount</span> </span>
+                                            <span class="me-2 fw-bold"> Used: <span class="fw-light">{{c.used_count}}{% if c.max_uses %} / {{c.max_uses}}{% endif %}</span> </span>
                                         </p>
-                                        <form class="mt-3 d-flex align-items-center" action="{% url 'vendor:update_coupon' c.id %}" method="POST">
+                                        <form class="mt-3 d-flex flex-wrap align-items-end gap-2" action="{% url 'vendor:update_coupon' c.id %}" method="POST">
                                             {% csrf_token %}
-                                            <input type="text" class="form-control rounded" value="{{c.code}}" name="code" />
-                                            <button class="btn bg-primary text-white rounded btn-sm ms-2" type="submit"><i class="fas fa-save"></i></button>
-                                            <button type="submit" formaction="{% url 'vendor:delete_coupon' c.id %}" class="btn bg-danger text-white btn-sm rounded ms-2"><i class="fas fa-trash"></i></button>
+                                            <label>Code <input type="text" class="form-control rounded" value="{{c.code}}" name="code" required /></label>
+                                            <label>Starts (UTC) <input type="datetime-local" class="form-control rounded" value="{{c.valid_from|date:'Y-m-d\TH:i'}}" name="valid_from" /></label>
+                                            <label>Ends (UTC) <input type="datetime-local" class="form-control rounded" value="{{c.valid_to|date:'Y-m-d\TH:i'}}" name="valid_to" /></label>
+                                            <label>Max uses <input type="number" min="1" class="form-control rounded" value="{{c.max_uses|default_if_none:''}}" name="max_uses" /></label>
+                                            <label><input type="checkbox" name="is_active" {% if c.is_active %}checked{% endif %} /> Active</label>
+                                            <button class="btn bg-primary text-white rounded btn-sm" type="submit"><i class="fas fa-save"></i></button>
+                                            <button type="submit" formaction="{% url 'vendor:delete_coupon' c.id %}" formnovalidate class="btn bg-danger text-white btn-sm rounded"><i class="fas fa-trash"></i></button>
                                         </form>
                                     </div>
                                 </div>
@@ -95,6 +100,21 @@
                     <div class="mb-3">
                         <label for="discount" class="form-label"> Discount * </label>
                         <input type="number" id="review" class="form-control rounded" name="discount" min="1" max="100" placeholder="20%" required />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="coupon_valid_from"> Starts (UTC, optional) </label>
+                        <input type="datetime-local" id="coupon_valid_from" class="form-control rounded" name="valid_from" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="coupon_valid_to"> Ends (UTC, optional) </label>
+                        <input type="datetime-local" id="coupon_valid_to" class="form-control rounded" name="valid_to" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label" for="coupon_max_uses"> Maximum number of uses (optional) </label>
+                        <input type="number" id="coupon_max_uses" class="form-control rounded" name="max_uses" min="1" />
                     </div>
 
                     <button type="button" class="btn btn-sm bg-secondary rounded text-white" data-bs-dismiss="modal">Close</button>

@@ -1,32 +1,33 @@
 from decimal import Decimal
+
 import requests
 
+REQUEST_TIMEOUT = 10
+
+
 def fetch_exchange_rates():
-    response = requests.get('https://api.exchangerate-api.com/v4/latest/USD')
-    data = response.json()
-    return {
-        'INR': Decimal(data['rates']['INR']),
-        'NGN': Decimal(data['rates']['NGN'])
-    }
+    response = requests.get('https://api.exchangerate-api.com/v4/latest/USD', timeout=REQUEST_TIMEOUT)
+    response.raise_for_status()
+    rates = response.json()['rates']
+    return {currency: Decimal(str(rates[currency])) for currency in ('INR', 'NGN')}
 
-exchange_rates = fetch_exchange_rates()
 
+# Tỷ giá được lấy khi gọi hàm, không lấy lúc import, để mạng chậm không chặn app khởi động.
 def get_usd_to_inr_rate():
-    return exchange_rates['INR']
+    return fetch_exchange_rates()['INR']
+
 
 def get_usd_to_ngn_rate():
-    return exchange_rates['NGN']
+    return fetch_exchange_rates()['NGN']
+
 
 def convert_usd_to_inr(usd_amount):
-    inr_rate = get_usd_to_inr_rate()
-    return usd_amount * inr_rate
+    return usd_amount * get_usd_to_inr_rate()
+
 
 def convert_usd_to_kobo(usd_amount):
-    ngn_rate = get_usd_to_ngn_rate()
-    ngn_amount = usd_amount * ngn_rate
-    return int(ngn_amount * 100)  # Convert NGN to Kobo
+    return int(convert_usd_to_ngn(usd_amount) * 100)  # Convert NGN to Kobo
+
 
 def convert_usd_to_ngn(usd_amount):
-    ngn_rate = get_usd_to_ngn_rate()
-    return usd_amount * ngn_rate
-
+    return usd_amount * get_usd_to_ngn_rate()

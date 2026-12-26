@@ -11,16 +11,21 @@ urlpatterns = [
     path("cart/", views.cart, name="cart"),
     path("create_order/", views.create_order, name="create_order"),
     path("checkout/<order_id>/", views.checkout, name="checkout"),
+    path("restore_cart/<order_id>/", views.restore_cart, name="restore_cart"),
     path("coupon_apply/<order_id>/", views.coupon_apply, name="coupon_apply"),
     path("payment_status/<order_id>/", views.payment_status, name="payment_status"),
 
     path("filter_products/", views.filter_products, name="filter_products"),
     path("add_to_cart/", views.add_to_cart, name="add_to_cart"),
+    path("update_cart_item/", views.update_cart_item, name="update_cart_item"),
     path("delete_cart_item/", views.delete_cart_item, name="delete_cart_item"),
 
     path('stripe_payment/<order_id>/', views.stripe_payment, name='stripe_payment'),
     path('stripe_payment_verify/<order_id>/', views.stripe_payment_verify, name='stripe_payment_verify'),
-    path('paypal_payment_verify/<order_id>/', views.paypal_payment_verify, name='paypal_payment_verify'),
+    path("paypal/create-order/<order_id>/", views.paypal_create_order, name="paypal_create_order"),
+    path("paypal/capture-order/<order_id>/", views.paypal_capture_order, name="paypal_capture_order"),
+    path("webhooks/stripe/", views.stripe_webhook, name="stripe_webhook"),
+    path("webhooks/paypal/", views.paypal_webhook, name="paypal_webhook"),
 
     path("order_tracker_page/", views.order_tracker_page, name="order_tracker_page"),
     path("order_tracker_detail/<item_id>/", views.order_tracker_detail, name="order_tracker_detail"),

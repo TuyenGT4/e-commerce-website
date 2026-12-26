@@ -1,0 +1,13 @@
+{% autoescape off %}Hi {{ item.vendor.profile.full_name }},
+
+You have a new paid order #{{ order.order_id }}.
+
+- {{ item.product_title }} x {{ item.qty }}: ${{ item.sub_total }}{% if item.color %}
+  Color: {{ item.color }}{% endif %}{% if item.size %}
+  Size: {{ item.size }}{% endif %}
+Shipping: ${{ item.shipping }}
+
+Ship to:
+{{ order.full_name }}, {{ order.mobile }}
+{{ order.address }}, {{ order.town_city }}{% if order.state %}, {{ order.state }}{% endif %}{% if order.zip_code %} {{ order.zip_code }}{% endif %}, {{ order.country }}
+{% endautoescape %}

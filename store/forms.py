@@ -20,9 +20,13 @@ def valid_ids(values):
 class CartItemForm(forms.Form):
     id = forms.IntegerField(min_value=1, max_value=MAX_ID)
     qty = forms.IntegerField(min_value=1, max_value=MAX_ID)
-    cart_id = forms.CharField(max_length=1000)
     color = forms.CharField(max_length=100, required=False)
     size = forms.CharField(max_length=100, required=False)
+
+
+class UpdateCartItemForm(forms.Form):
+    item_id = forms.IntegerField(min_value=1, max_value=MAX_ID)
+    qty = forms.IntegerField(min_value=1, max_value=MAX_ID)
 
 
 class DeleteCartItemForm(forms.Form):
@@ -37,6 +41,7 @@ class CreateOrderForm(forms.Form):
             "invalid_choice": "Please select an address to continue",
         },
     )
+    idempotency_key = forms.CharField(max_length=64, required=False)
 
     def __init__(self, user, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -67,15 +72,14 @@ class ContactForm(forms.ModelForm):
 
 def contact_matches_order(contact, order):
     """True khi `contact` là email hoặc số điện thoại đã dùng để đặt đơn."""
-    address = order.address
     if "@" in contact:
         emails = {
-            (address.email or "").strip().lower() if address else "",
+            order.email.strip().lower(),
             order.customer.email.lower() if order.customer else "",
         }
         return contact.strip().lower() in emails - {""}
 
     digits = re.sub(r"\D", "", contact)
-    phone = re.sub(r"\D", "", (address.mobile or "") if address else "")
+    phone = re.sub(r"\D", "", order.mobile)
     # Số quá ngắn dễ đoán, nên không được coi là yếu tố xác thực.
     return len(phone) >= 7 and digits == phone

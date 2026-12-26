@@ -356,7 +356,7 @@
                                                                                             
                                                                                                 <tr>
                                                                                                     <td align="left" width="33.333333333333336%" style="padding-top: 10px; padding-bottom: 10px; padding-left: 10px; padding-right: 10px; border-color: #cccccc;">
-                                                                                                        <p style="font-family: 'Inter', sans-serif; color: #97588a; font-size: 14px; word-break: break-word; margin: 0px; line-height: 150%;">{{item.product.name}}</p>
+                                                                                                        <p style="font-family: 'Inter', sans-serif; color: #97588a; font-size: 14px; word-break: break-word; margin: 0px; line-height: 150%;">{{item.product_title}}</p>
                                                                                                     </td>
                                                                                                     <td align="left" width="33.333333333333336%" style="padding-top: 10px; padding-bottom: 10px; padding-left: 10px; padding-right: 10px; border-color: #cccccc;" >
                                                                                                         <p style="font-family: 'Inter', sans-serif; color: #97588a; font-size: 14px; word-break: break-word; margin: 0px; line-height: 150%;">{{item.qty}}</p>
@@ -556,19 +556,19 @@
                                                                                 <p style="font-family: 'Inter', sans-serif; color: #111111; font-size: 14px; line-height: 150%; margin: 0 0 10px 0; font-weight: 400; margin-bottom: 0;">
                                                                                     <span style="line-height: 150%; font-size: 18px; color: rgb(151, 88, 138);"><strong>Bio Data</strong></span>
                                                                                     <br>
-                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">Full Name: {{ item.order.address.full_name }}</span>
+                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">Full Name: {{ item.order.full_name }}</span>
                                                                                     <br>
-                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">Email: {{ item.order.address.email }}</span>
+                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">Email: {{ item.order.email }}</span>
                                                                                     <br>
-                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">Mobile: {{ item.order.address.mobile }}</span>
+                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">Mobile: {{ item.order.mobile }}</span>
                                                                                     <br>
-                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">Address: {{ item.order.address.address }}</span>
+                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">Address: {{ item.order.address }}</span>
                                                                                     <br>
-                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">City: {{ item.order.address.city }}</span>
+                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">City: {{ item.order.town_city }}</span>
                                                                                     <br>
-                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">State: {{ item.order.address.state }}</span>
+                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">State: {{ item.order.state }}</span>
                                                                                     <br>
-                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">Country: {{ item.order.address.country }}</span>
+                                                                                    <span style="line-height: 150%; color: rgb(151, 88, 138);">Country: {{ item.order.country }}</span>
                                                                                 </p>
                                                                             </td>
                                                                         </tr>

@@ -25,7 +25,7 @@ class ProfileModelTestCase(TestCase):
             last_name='Hung',
         )
 
-        profile = Profile.objects.create(user=user)
+        profile = Profile.objects.get(user=user)
 
         self.assertEqual(profile.full_name, 'Nguyen Hung')
 
@@ -36,7 +36,7 @@ class ProfileModelTestCase(TestCase):
             username='profilefallback',
         )
 
-        profile = Profile.objects.create(user=user)
+        profile = Profile.objects.get(user=user)
 
         self.assertEqual(profile.full_name, 'profilefallback')
 

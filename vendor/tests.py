@@ -85,7 +85,7 @@ class VendorAccessTests(VendorTestCase):
 
     def test_vendor_profile_without_vendor_record_gets_403(self):
         user = User.objects.create_user(username="x", email="norecord@example.com", password="x")
-        Profile.objects.create(user=user, user_type="Vendor")
+        Profile.objects.filter(user=user).update(user_type="Vendor")
         self.client.force_login(user)
 
         self.assertEqual(self.client.get(vendor_url("dashboard")).status_code, 403)
