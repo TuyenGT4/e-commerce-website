@@ -1,7 +1,8 @@
 from django.contrib import admin
+from plugin.image_upload import SafeImageAdminMixin
 from vendor import models as vendor_models
 
-class VendorAdmin(admin.ModelAdmin):
+class VendorAdmin(SafeImageAdminMixin, admin.ModelAdmin):
     list_display = ['store_name', 'user', 'country', 'vendor_id', 'date']
     search_fields = ['store_name', 'user__username', 'vendor_id']
     prepopulated_fields = {'slug': ('store_name',)}

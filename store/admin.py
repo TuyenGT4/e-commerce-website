@@ -1,7 +1,8 @@
 from django.contrib import admin
+from plugin.image_upload import SafeImageAdminMixin
 from store import models as store_models
 
-class GalleryInline(admin.TabularInline):
+class GalleryInline(SafeImageAdminMixin, admin.TabularInline):
     model = store_models.Gallery
 
 class VariantInline(admin.TabularInline):
@@ -15,7 +16,7 @@ class CategoryAdmin(admin.ModelAdmin):
     list_editable = ['image']
     prepopulated_fields = {'slug': ('title',)}
 
-class ProductAdmin(admin.ModelAdmin):
+class ProductAdmin(SafeImageAdminMixin, admin.ModelAdmin):
     list_display = ['name', 'category', 'price', 'regular_price', 'stock', 'status', 'featured', 'vendor', 'date']
     search_fields = ['name', 'category__title']
     list_filter = ['status', 'featured', 'category']
@@ -31,7 +32,7 @@ class VariantItemAdmin(admin.ModelAdmin):
     list_display = ['variant', 'title', 'content']
     search_fields = ['variant__name', 'title']
 
-class GalleryAdmin(admin.ModelAdmin):
+class GalleryAdmin(SafeImageAdminMixin, admin.ModelAdmin):
     list_display = ['product', 'gallery_id']
     search_fields = ['product__name', 'gallery_id']
 

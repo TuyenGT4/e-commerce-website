@@ -149,7 +149,7 @@
                                         <div class="position-relative text-left mt-4">
                                             <a href="{% url 'store:product_detail' p.slug %}" class="btn bg-info rounded text-white btn-sm borders snackbar-addcart"><i class="fas fa-eye"></i></a>
                                             <a href="{% url 'vendor:update_product' p.id %}" class="btn bg-primary rounded text-white btn-sm borders snackbar-addcart"><i class="fas fa-edit"></i></a>
-                                            <a href="{% url 'vendor:delete_product' p.id %}" class="btn bg-danger rounded text-white btn-sm borders snackbar-addcart"><i class="fas fa-trash"></i></a>
+                                            <form action="{% url 'vendor:delete_product' p.id %}" method="post" class="d-inline">{% csrf_token %}<button type="submit" class="btn bg-danger rounded text-white btn-sm borders snackbar-addcart"><i class="fas fa-trash"></i></button></form>
                                         </div>
                                     </div>
                                 </div>

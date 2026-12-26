@@ -58,28 +58,28 @@
                     <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 mb-3">
                         <div class="form-group">
                             <label class="small text-dark fw-medium">Your Name *</label>
-                            <input type="text" name="full_name" class="form-control rounded " placeholder="Full Name">
+                            <input type="text" name="full_name" class="form-control rounded " placeholder="Full Name" value="{{ form.full_name.value|default_if_none:'' }}" required>
                         </div>
                     </div>
                     
                     <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 mb-3">
                         <div class="form-group">
                             <label class="small text-dark fw-medium">Your Email *</label>
-                            <input type="text" name="email" class="form-control rounded " placeholder="Email">
+                            <input type="email" name="email" class="form-control rounded " placeholder="Email" value="{{ form.email.value|default_if_none:'' }}" required>
                         </div>
                     </div>
                     
                     <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 mb-3">
                         <div class="form-group">
                             <label class="small text-dark fw-medium">Subject</label>
-                            <input type="text" name="subject" class="form-control rounded " placeholder="Subject">
+                            <input type="text" name="subject" class="form-control rounded " placeholder="Subject" value="{{ form.subject.value|default_if_none:'' }}">
                         </div>
                     </div>
                     
                     <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 mb-3">
                         <div class="form-group">
                             <label class="small text-dark fw-medium">Message</label>
-                            <textarea name="message" class="form-control rounded  ht-80" placeholder="Write your message"></textarea>
+                            <textarea name="message" class="form-control rounded  ht-80" placeholder="Write your message" required>{{ form.message.value|default_if_none:'' }}</textarea>
                         </div>
                     </div>
                     

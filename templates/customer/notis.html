@@ -38,7 +38,7 @@
                                                     <p class="mb-0 mt-0">Product: {{n.order.product.name}}</p>
                                                 </div>
                                             </div>
-                                            <a href="{% url 'customer:mark_noti_seen' n.id %}" class="btn bg-primary text-white rounded btn-sm mt-3">Mark as seen <i class="fas fa-inbox ms-2"></i></a>
+                                            <form action="{% url 'customer:mark_noti_seen' n.id %}" method="post" class="d-inline">{% csrf_token %}<button type="submit" class="btn bg-primary text-white rounded btn-sm mt-3">Mark as seen <i class="fas fa-inbox ms-2"></i></button></form>
                                         </div>
                                     </div>
                                 </li>

@@ -39,7 +39,7 @@ class Vendor(models.Model):
         return str(self.store_name)
 
     def save(self, *args, **kwargs):
-        if self.slug == "" or self.slug == None:
+        if not self.slug:
             self.slug = slugify(self.store_name)
         super(Vendor, self).save(*args, **kwargs) 
 

@@ -24,21 +24,21 @@
                                             </div>
                                             <div class="mb-3">
                                                 <label for="imageInput" class="form-label">Product Thumbnail</label>
-                                                <input name="image" id="imageInput" class="form-control rounded" type="file" accept="image/*" onchange="previewImage(event)" />
+                                                <input name="image" id="imageInput" class="form-control rounded" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewImage(event)" />
                                             </div>
 
                                             <div class="mb-3">
                                                 <label for="productTitle" class="form-label">Title</label>
-                                                <input name="name" id="productTitle" class="form-control rounded" type="text" placeholder="" />
+                                                <input name="name" id="productTitle" class="form-control rounded" value="{{ form.name.value|default_if_none:'' }}" maxlength="100" required type="text" placeholder="" />
                                                 <small>Write a 60 character product title.</small>
                                             </div>
                                             <div class="mb-3">
                                                 <label class="form-label">Product category</label>
-                                                <select name="category_id" class="form-select">
+                                                <select name="category" class="form-select">
                                                     <option value="">-------------</option>
                                                     
                                                     {% for c in categories  %}
-                                                        <option value="{{c.id}}">{{c.title}}</option>
+                                                        <option value="{{c.id}}" {% if form.category.value|stringformat:"s" == c.id|stringformat:"s" %}selected{% endif %}>{{c.title}}</option>
                                                     {% endfor %}
                                                         
                                                 </select>
@@ -47,25 +47,25 @@
 
                                             <div class="mb-3">
                                                 <label class="form-label">Product Description</label>
-                                                <textarea name="description" class="form-control rounded" cols="30" rows="10"></textarea>
+                                                <textarea name="description" class="form-control rounded" cols="30" rows="10">{{ form.description.value|default_if_none:'' }}</textarea>
                                                 <small>A brief summary of your product.</small>
                                             </div>
                                             <div class="mb-3">
                                                 <label for="productPrice" class="form-label">Regular Price</label>
-                                                <input name="regular_price" id="productPrice" class="form-control rounded" type="number" placeholder="$20.99" />
+                                                <input name="regular_price" value="{{ form.regular_price.value|default_if_none:'' }}" min="0" step="0.01" id="productPrice" class="form-control rounded" type="number" placeholder="$20.99" />
                                             </div>
                                             <div class="mb-3">
                                                 <label for="productPrice" class="form-label">Sale Price</label>
-                                                <input name="price" id="productPrice" class="form-control rounded" type="number" placeholder="$8.70" />
+                                                <input name="price" value="{{ form.price.value|default_if_none:'' }}" min="0" step="0.01" required id="productPrice" class="form-control rounded" type="number" placeholder="$8.70" />
                                             </div>
                                             
                                              <div class="mb-3">
                                                 <label for="productPrice" class="form-label">Shipping Fee</label>
-                                                <input name="shipping" id="productPrice" class="form-control rounded" type="number" placeholder="Shipping fee" />
+                                                <input name="shipping" value="{{ form.shipping.value|default_if_none:'' }}" min="0" step="0.01" id="productPrice" class="form-control rounded" type="number" placeholder="Shipping fee" />
                                             </div>
                                             <div class="mb-3">
                                                 <label for="productPrice" class="form-label">Stock</label>
-                                                <input name="stock" id="productPrice" class="form-control rounded" type="number" placeholder="Stock Count" />
+                                                <input name="stock" value="{{ form.stock.value|default_if_none:'' }}" min="0" step="1" id="productPrice" class="form-control rounded" type="number" placeholder="Stock Count" />
                                             </div>
                                         </div>
                                     </div>

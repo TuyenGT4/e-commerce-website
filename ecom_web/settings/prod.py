@@ -34,6 +34,7 @@ ADMIN_URL = env("ADMIN_URL", "")
 REQUIRED_ENV = (
     "ALLOWED_HOSTS",
     "ADMIN_URL",
+    "TRUSTED_PROXY_COUNT",
     "DB_NAME",
     "DB_USER",
     "DB_PASSWORD",

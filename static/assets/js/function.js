@@ -10,6 +10,12 @@ $(document).ready(function () {
             toast.onmouseleave = Swal.resumeTimer;
         },
     });
+    // Django yêu cầu token này ở mọi request ghi dữ liệu. Cookie được tạo trong partials/base.html.
+    function csrfHeaders() {
+        const cookie = document.cookie.split("; ").find((row) => row.startsWith("csrftoken="));
+        return { "X-CSRFToken": cookie ? decodeURIComponent(cookie.slice("csrftoken=".length)) : "" };
+    }
+
     function generateCartId() {
         // Retrieve the value of "cartId" from local storage and assign it to the variable 'ls_cartId'
         const ls_cartId = localStorage.getItem("cartId");
@@ -43,6 +49,8 @@ $(document).ready(function () {
 
         $.ajax({
             url: "/add_to_cart/",
+            method: "POST",
+            headers: csrfHeaders(),
             data: {
                 id: id,
                 qty: qty,
@@ -109,6 +117,8 @@ $(document).ready(function () {
 
         $.ajax({
             url: "/add_to_cart/",
+            method: "POST",
+            headers: csrfHeaders(),
             data: {
                 id: product_id,
                 qty: qty,
@@ -153,6 +163,8 @@ $(document).ready(function () {
 
         $.ajax({
             url: "/delete_cart_item/",
+            method: "POST",
+            headers: csrfHeaders(),
             data: {
                 id: product_id,
                 item_id: item_id,
@@ -305,6 +317,8 @@ $(document).ready(function () {
 
         $.ajax({
             url: `/customer/add_to_wishlist/${product_id}/`,
+            method: "POST",
+            headers: csrfHeaders(),
             beforeSend: function () {
                 button.html("<i class='fas fa-spinner fa-spin text-gray'></i>");
             },

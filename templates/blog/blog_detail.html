@@ -1,4 +1,4 @@
-{% extends 'partials/base.html' %} {% load static %} {% load humanize %} {% block content %}
+{% extends 'partials/base.html' %} {% load static %} {% load humanize %} {% load safe_html %} {% block content %}
 
 <main class="container">
   <div class="p-4 p-md-5 mb-4 rounded text-body-emphasis bg-body-secondary">
@@ -16,7 +16,7 @@
         <p class="blog-post-meta mb-1 fs-6"><b>Author:</b> {{blog.author.profile.full_name}}</p>
         <p class="blog-post-meta mb-1 fs-6"><b>Likes:</b> {{total_likes}} Likes</p>
         <hr>
-        <p class="fs-4 blog-content">{{blog.content|safe}}</p>
+        <p class="fs-4 blog-content">{{blog.content|sanitize_html}}</p>
       </article>
       <hr>
       <br>
@@ -26,15 +26,15 @@
                 {% csrf_token %}
                 <div class="col-lg-12 mb-3">
                     <label for="" class="fw-semibold">Full Name</label>
-                    <input type="text" class="form-control" name="full_name" placeholder="What's your full name?" id="">
+                    <input type="text" class="form-control" name="full_name" required placeholder="What's your full name?" id="">
                 </div>
                 <div class="col-lg-12 mb-3">
                     <label for="" class="fw-semibold">Email</label>
-                    <input type="text" class="form-control" placeholder="Enter your email" name="email" id="">
+                    <input type="email" class="form-control" required placeholder="Enter your email" name="email" id="">
                 </div>
                 <div class="col-lg-12 mb-3">
                     <label for="" class="fw-semibold">Comment</label>
-                    <textarea name="content" class="form-control" id="" placeholder="Write comment"></textarea>
+                    <textarea name="content" required class="form-control" id="" placeholder="Write comment"></textarea>
                 </div>
                 <div class="col-lg-12 mb-3">
                     <button type="submit" class="btn bg-primary text-white rounded btn-sm">Post Comment <i class="fas fa-paper-plane ms-2"></i></button>

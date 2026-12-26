@@ -9,6 +9,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
+from datetime import timedelta
 from pathlib import Path
 
 from django.contrib import messages
@@ -69,6 +70,7 @@ INSTALLED_APPS = [
     'anymail',
     'captcha',
     'import_export',
+    'axes',
 ]
 
 MIDDLEWARE = [
@@ -80,6 +82,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # Phải đứng cuối: đổi response đăng nhập thành 429 khi tài khoản đang bị khóa.
+    'axes.middleware.AxesMiddleware',
 ]
 
 ROOT_URLCONF = 'ecom_web.urls'
@@ -168,6 +172,41 @@ MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
 AUTH_USER_MODEL = 'userauths.User'
+
+AUTHENTICATION_BACKENDS = [
+    # Phải đứng đầu để chặn trước khi mật khẩu được kiểm tra.
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+
+# Số proxy tin cậy đứng trước app. 0 = client nối thẳng tới app, bỏ qua X-Forwarded-For.
+TRUSTED_PROXY_COUNT = env.int("TRUSTED_PROXY_COUNT", 0)
+
+# Khóa đăng nhập (kể cả trang quản trị) theo cặp email + IP, nên người lạ không thể
+# khóa tài khoản của người khác từ IP của họ.
+AXES_ENABLED = True
+AXES_FAILURE_LIMIT = 5
+AXES_COOLOFF_TIME = timedelta(minutes=30)
+AXES_LOCKOUT_PARAMETERS = [["username", "ip_address"]]
+AXES_RESET_ON_SUCCESS = True
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False
+AXES_LOCKOUT_TEMPLATE = "429.html"
+AXES_CLIENT_IP_CALLABLE = "plugin.rate_limit.client_ip"
+AXES_USERNAME_CALLABLE = "plugin.rate_limit.axes_username"
+
+# scope: (số request POST tối đa, trong bao nhiêu giây)
+RATE_LIMIT_ENABLED = True
+RATE_LIMITS = {
+    "login": (30, 900),
+    "sign_up": (10, 3600),
+    "password_reset_ip": (10, 3600),
+    "password_reset_email": (3, 3600),
+    "change_password": (5, 900),
+    "coupon_apply": (10, 600),
+    "contact": (5, 3600),
+    "create_comment": (5, 600),
+    "order_tracker": (10, 600),
+}
 
 
 # Stripe API Keys 

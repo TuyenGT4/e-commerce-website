@@ -14,6 +14,8 @@
     </head>
 
     <body>
+        {# Tạo cookie csrftoken cho mọi trang: function.js đọc cookie này khi gửi POST. #}
+        {% csrf_token %}
         <div id="main-wrapper">
             <div class="header header-dark dark-text">
                 <div class="container">
@@ -56,6 +58,7 @@
                                             
                                     </ul>
                                 </li>
+                                {% if request.user.profile.user_type == "Vendor" %}
                                 <li>
                                     <a href="javascript:void(0);">Vendor</a>
                                     <ul class="nav-dropdown nav-submenu">
@@ -70,6 +73,7 @@
                                         <li><a href="{% url 'vendor:profile' %}">Profile</a></li>
                                     </ul>
                                 </li>
+                                {% endif %}
                                 <li>
                                     <a href="javascript:void(0);">Customer</a>
                                     <ul class="nav-dropdown nav-submenu">
@@ -118,7 +122,7 @@
                                 {% if request.user.is_authenticated %}
                                     
                                     <li>
-                                        <a href="{% url 'userauths:sign-out' %}" class="btn bg-primary py-2 px-4 rounded text-white"><i class="fas fa-sign-out-alt me-1"></i> Sign Out </a>
+                                        <form action="{% url 'userauths:sign-out' %}" method="post" class="d-inline">{% csrf_token %}<button type="submit" class="btn bg-primary py-2 px-4 rounded text-white"><i class="fas fa-sign-out-alt me-1"></i> Sign Out </button></form>
                                     </li>
                                 {% else %}
                                     <li>

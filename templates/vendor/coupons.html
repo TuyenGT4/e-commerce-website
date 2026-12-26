@@ -26,9 +26,9 @@
                                         </p>
                                         <form class="mt-3 d-flex align-items-center" action="{% url 'vendor:update_coupon' c.id %}" method="POST">
                                             {% csrf_token %}
-                                            <input type="text" class="form-control rounded" value="{{c.code}}" name="coupon_code" />
+                                            <input type="text" class="form-control rounded" value="{{c.code}}" name="code" />
                                             <button class="btn bg-primary text-white rounded btn-sm ms-2" type="submit"><i class="fas fa-save"></i></button>
-                                            <a href="{% url 'vendor:delete_coupon' c.id %}" class="btn bg-danger text-white btn-sm rounded ms-2"><i class="fas fa-trash"></i></a>
+                                            <button type="submit" formaction="{% url 'vendor:delete_coupon' c.id %}" class="btn bg-danger text-white btn-sm rounded ms-2"><i class="fas fa-trash"></i></button>
                                         </form>
                                     </div>
                                 </div>
@@ -89,12 +89,12 @@
                     {% csrf_token %}
                     <div class="mb-3">
                         <label for="title" class="form-label"> Coupon Code *</label>
-                        <input type="text" id="review" class="form-control rounded" name="coupon_code" placeholder="CODE123" required />
+                        <input type="text" id="review" class="form-control rounded" name="code" placeholder="CODE123" required />
                     </div>
 
                     <div class="mb-3">
                         <label for="discount" class="form-label"> Discount * </label>
-                        <input type="number" id="review" class="form-control rounded" name="coupon_discount" placeholder="20%" required />
+                        <input type="number" id="review" class="form-control rounded" name="discount" min="1" max="100" placeholder="20%" required />
                     </div>
 
                     <button type="button" class="btn btn-sm bg-secondary rounded text-white" data-bs-dismiss="modal">Close</button>

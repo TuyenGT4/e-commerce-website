@@ -1,4 +1,4 @@
-{% extends 'partials/base.html' %} {% load static %} {% load humanize %} {% block content %}
+{% extends 'partials/base.html' %} {% load static %} {% load humanize %} {% load safe_html %} {% block content %}
 <section class="middle">
     <div class="container">
         <div class="row">
@@ -52,7 +52,7 @@
                     </div>
 
                     <div class="prt_03 mb-4">
-                        <p>{{product.description|safe|truncatechars:200}}</p>
+                        <p>{{product.description|sanitize_html|truncatechars_html:200}}</p>
                     </div>
 
                     <div class="mb-2">
@@ -148,7 +148,7 @@
                     <div class="tab-pane fade show active" id="description" role="tabpanel" aria-labelledby="description-tab">
                         <div class="description_info">
                             <p class="p-0 mb-2">
-                                {{product.description|safe}}
+                                {{product.description|sanitize_html}}
                             </p>
                         </div>
                     </div>

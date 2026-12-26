@@ -74,11 +74,11 @@
                                 <option {% if item.shipping_service == 'DHL' %} selected {% endif %} value="DHL">DHL</option>
                                 <option {% if item.shipping_service == 'FedX' %} selected {% endif %}  value="FedX">FedX</option>
                                 <option {% if item.shipping_service == 'UPS' %} selected {% endif %}  value="UPS">UPS</option>
-                                <option {% if item.shipping_service == 'GIG Logistics' %} selected {% endif %}  value="UPS">GIG Logistics</option>
+                                <option {% if item.shipping_service == 'GIG Logistics' %} selected {% endif %}  value="GIG Logistics">GIG Logistics</option>
                             </select>
                             <label class="mb-2" for="">Tracking Id</label>
 
-                            <input type="text" value="{{item.tracking_id}}" placeholder="Tracking Id" name="tracking_id" class="form-control mb-4 rounded" id="">
+                            <input type="text" value="{{item.tracking_id|default_if_none:''}}" placeholder="Tracking Id" name="tracking_id" class="form-control mb-4 rounded" id="">
                             <button type="submit" class="btn btn bg-primary btn-sm rounded text-white w-100">Save Shipping Info <i class="fas fa-save ms-2"></i></button>
                         </form>
                     </div>

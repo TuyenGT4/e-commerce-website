@@ -1,11 +1,12 @@
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from shortuuid.django_fields import ShortUUIDField
 from django.utils import timezone
 from django.utils.text import slugify
 from django_ckeditor_5.fields import CKEditor5Field
 
+from plugin.html_sanitizer import sanitize_html
 from userauths import models as user_models
-from vendor import models as vendor_models
 
 import shortuuid
 
@@ -66,16 +67,16 @@ class Category(models.Model):
     
 class Product(models.Model):
     name = models.CharField(max_length=100)
-    image = models.FileField(upload_to="images", blank=True, null=True, default="product.jpg")
+    image = models.ImageField(upload_to="images", blank=True, null=True, default="product.jpg")
     description = CKEditor5Field('Text', config_name='extends')
     
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True)
 
-    price = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, null=True, blank=True, verbose_name="Sale Price")
-    regular_price = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, null=True, blank=True, verbose_name="Regular Price")
+    price = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, null=True, blank=True, verbose_name="Sale Price", validators=[MinValueValidator(0)])
+    regular_price = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, null=True, blank=True, verbose_name="Regular Price", validators=[MinValueValidator(0)])
 
     stock = models.PositiveIntegerField(default=0, null=True, blank=True)
-    shipping = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, null=True, blank=True, verbose_name="Shipping Amount")
+    shipping = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, null=True, blank=True, verbose_name="Shipping Amount", validators=[MinValueValidator(0)])
     
     status = models.CharField(choices=STATUS, max_length=50, default="Published")
     featured = models.BooleanField(default=False, verbose_name="Marketplace Featured")
@@ -111,8 +112,10 @@ class Product(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.slug :
-            self.slug = slugify(self.name) + "-" + str(shortuuid.uuid().lower()[:2])
-            
+            # Cột slug dài tối đa 50 ký tự.
+            self.slug = slugify(self.name)[:47] + "-" + str(shortuuid.uuid().lower()[:2])
+
+        self.description = sanitize_html(self.description)
         super(Product, self).save(*args, **kwargs) 
 
 class Variant(models.Model):
@@ -135,7 +138,7 @@ class VariantItem(models.Model):
     
 class Gallery(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, null=True)
-    image = models.FileField(upload_to="images", default="gallery.jpg")
+    image = models.ImageField(upload_to="images", default="gallery.jpg")
     gallery_id = ShortUUIDField(length=6, max_length=10, alphabet="1234567890")
 
     def __str__(self):
@@ -161,7 +164,7 @@ class Cart(models.Model):
 class Coupon(models.Model):
     vendor = models.ForeignKey(user_models.User, on_delete=models.SET_NULL, null=True)
     code = models.CharField(max_length=100)
-    discount = models.IntegerField(default=1)
+    discount = models.IntegerField(default=1, validators=[MinValueValidator(1), MaxValueValidator(100)])
     
     def __str__(self):
         return self.code

@@ -70,7 +70,7 @@
                                 <div class="d-flex align-items-center gap-3">
                                         <button type="button" class="btn btn-sm bg-primary text-white rounded add_to_cart" data-id="{{w.product.id}}">Add to cart <i class="fas fa-shopping-cart ms-2"></i></button>
                                         <input type="hidden" class="quantity" value="1" name="" id="">
-                                        <a href="{% url 'customer:remove_from_wishlist' w.id %}" class=""><i class="fas fa-trash fs-4 text-danger"></i></a>
+                                        <form action="{% url 'customer:remove_from_wishlist' w.id %}" method="post" class="d-inline">{% csrf_token %}<button type="submit" class="btn p-0 border-0 bg-transparent"><i class="fas fa-trash fs-4 text-danger"></i></button></form>
                                 </div>
                             </div>
                         </div>

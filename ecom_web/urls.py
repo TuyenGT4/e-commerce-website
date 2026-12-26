@@ -20,6 +20,9 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
 
+from plugin.rate_limit import rate_limit
+from userauths.views import password_reset_view
+
 
 urlpatterns = [
     path('', include("store.urls")),
@@ -28,7 +31,7 @@ urlpatterns = [
     path('vendor/', include("vendor.urls")),
     path('blog/', include("blog.urls")),
 
-    path('password-reset/', auth_views.PasswordResetView.as_view(template_name='userauths/password/password_reset.html'), name='password_reset'),
+    path('password-reset/', password_reset_view, name='password_reset'),
     path('password-reset/done/', auth_views.PasswordResetDoneView.as_view(template_name='userauths/password/password_reset_done.html'), name='password_reset_done'),
     path('password-reset/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(template_name='userauths/password/password_reset_confirmation.html'), name='password_reset_confirm'),
     path('password-reset-complete/', auth_views.PasswordResetCompleteView.as_view(template_name='userauths/password/password_reset_complete.html'), name='password_reset_complete'),
@@ -43,6 +46,8 @@ urlpatterns = [
 # ADMIN_URL rỗng (prod chưa cấu hình) thì không mở trang quản trị.
 admin_path = settings.ADMIN_URL.strip('/')
 if admin_path:
+    # django-axes khóa theo email + IP. Giới hạn này chặn thêm việc một IP dò nhiều email.
+    admin.site.login = rate_limit("login")(admin.site.login)
     urlpatterns.insert(0, path(f'{admin_path}/', admin.site.urls))
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

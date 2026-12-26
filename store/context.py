@@ -3,16 +3,13 @@ from customer import models as customer_models
 
 def default(request):
     category_ = store_models.Category.objects.all()
-    try:
-        cart_id = request.session['cart_id']
-        total_cart_items = store_models.Cart.objects.filter(cart_id=cart_id).count()
-    except:
-        total_cart_items = 0
 
-    try:
+    cart_id = request.session.get('cart_id')
+    total_cart_items = store_models.Cart.objects.filter(cart_id=cart_id).count() if cart_id else 0
+
+    wishlist_count = 0
+    if request.user.is_authenticated:
         wishlist_count = customer_models.Wishlist.objects.filter(user=request.user)
-    except:
-        wishlist_count = 0
 
     return {
         "total_cart_items": total_cart_items,

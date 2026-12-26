@@ -20,6 +20,8 @@ dependencies = [
     "whitenoise==5.2.0",
     "psycopg2-binary==2.9.9",
     "pillow", # bắt buộc cho ImageField
+    "nh3>=0.3.8", # lọc HTML mô tả sản phẩm
+    "django-axes>=8.3.1", # khóa đăng nhập khi dò mật khẩu
 ]
 
 [dependency-groups]

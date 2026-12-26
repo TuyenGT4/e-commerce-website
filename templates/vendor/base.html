@@ -68,7 +68,7 @@
                         <a href="{% url 'vendor:create_product' %}" class="btn bg-primary py-2 px-4 rounded text-white"> Create Product <i class="fas fa-edit"></i></a>
                     </li>
                      <li>
-                        <a href="{% url 'userauths:sign-out' %}" class="btn bg-danger py-2 px-4 rounded text-white"><i class="fas fa-sign-out-alt"></i> Sign Out</a>
+                        <form action="{% url 'userauths:sign-out' %}" method="post" class="d-inline">{% csrf_token %}<button type="submit" class="btn bg-danger py-2 px-4 rounded text-white"><i class="fas fa-sign-out-alt"></i> Sign Out</button></form>
                     </li>
                 </ul>
             </div>
