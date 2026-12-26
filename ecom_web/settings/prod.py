@@ -2,8 +2,10 @@
 
 import warnings
 
+from django.core.exceptions import ImproperlyConfigured
+
 from .base import *  # noqa: F403
-from .base import DATABASES, env
+from .base import DATABASES, STORAGES, env
 
 DEBUG = False
 
@@ -25,6 +27,39 @@ DATABASES = {
         "OPTIONS": {"sslmode": env("DB_SSLMODE", "require")},
     }
 }
+
+# Static: tên file kèm mã băm và nén sẵn. Bắt buộc chạy `collectstatic` trước khi khởi động.
+STORAGES = {
+    **STORAGES,
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
+
+# Media trên AWS S3 hoặc dịch vụ tương thích (Cloudflare R2). Static vẫn do WhiteNoise phục vụ.
+if env.bool("USE_S3", False):
+    bucket_name = env("AWS_STORAGE_BUCKET_NAME", "")
+    if not bucket_name:
+        raise ImproperlyConfigured("USE_S3=True thì phải đặt AWS_STORAGE_BUCKET_NAME.")
+    # CKEditor ghi thẳng URL ảnh vào nội dung bài, nên URL phải công khai và không hết hạn.
+    custom_domain = env("AWS_S3_CUSTOM_DOMAIN", "")
+    if not custom_domain:
+        raise ImproperlyConfigured("USE_S3=True thì phải đặt AWS_S3_CUSTOM_DOMAIN (domain công khai của bucket).")
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": bucket_name,
+            # Để None thì boto3 tự lấy khóa từ IAM role hoặc cấu hình AWS của máy.
+            "access_key": env("AWS_ACCESS_KEY_ID", "") or None,
+            "secret_key": env("AWS_SECRET_ACCESS_KEY", "") or None,
+            "region_name": env("AWS_S3_REGION_NAME", "") or None,
+            "endpoint_url": env("AWS_S3_ENDPOINT_URL", "") or None,
+            "custom_domain": custom_domain,
+            "signature_version": "s3v4",
+            # Trùng tên thì thêm hậu tố, không ghi đè ảnh đã có.
+            "file_overwrite": False,
+            # Quyền đọc đặt ở bucket, R2 và bucket S3 mới không dùng ACL.
+            "default_acl": None,
+        },
+    }
 
 # Không có giá trị mặc định: thiếu ADMIN_URL thì trang quản trị không được mở.
 ADMIN_URL = env("ADMIN_URL", "")

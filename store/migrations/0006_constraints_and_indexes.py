@@ -122,7 +122,7 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='cart',
-            constraint=models.CheckConstraint(check=models.Q(('qty__gte', 1)), name='cart_qty_gte_1'),
+            constraint=models.CheckConstraint(condition=models.Q(('qty__gte', 1)), name='cart_qty_gte_1'),
         ),
         migrations.AddConstraint(
             model_name='coupon',
@@ -130,23 +130,23 @@ class Migration(migrations.Migration):
         ),
         migrations.AddConstraint(
             model_name='coupon',
-            constraint=models.CheckConstraint(check=models.Q(('discount__gte', 1), ('discount__lte', 100)), name='coupon_discount_1_100'),
+            constraint=models.CheckConstraint(condition=models.Q(('discount__gte', 1), ('discount__lte', 100)), name='coupon_discount_1_100'),
         ),
         migrations.AddConstraint(
             model_name='product',
-            constraint=models.CheckConstraint(check=models.Q(('price__gte', 0)), name='product_price_gte_0'),
+            constraint=models.CheckConstraint(condition=models.Q(('price__gte', 0)), name='product_price_gte_0'),
         ),
         migrations.AddConstraint(
             model_name='product',
-            constraint=models.CheckConstraint(check=models.Q(('regular_price__gte', 0)), name='product_regular_price_gte_0'),
+            constraint=models.CheckConstraint(condition=models.Q(('regular_price__gte', 0)), name='product_regular_price_gte_0'),
         ),
         migrations.AddConstraint(
             model_name='product',
-            constraint=models.CheckConstraint(check=models.Q(('shipping__gte', 0)), name='product_shipping_gte_0'),
+            constraint=models.CheckConstraint(condition=models.Q(('shipping__gte', 0)), name='product_shipping_gte_0'),
         ),
         migrations.AddConstraint(
             model_name='product',
-            constraint=models.CheckConstraint(check=models.Q(('stock__gte', 0)), name='product_stock_gte_0'),
+            constraint=models.CheckConstraint(condition=models.Q(('stock__gte', 0)), name='product_stock_gte_0'),
         ),
         migrations.AddConstraint(
             model_name='review',

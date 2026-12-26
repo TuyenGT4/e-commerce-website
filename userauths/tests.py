@@ -49,7 +49,7 @@ class UserRegistrationParetoTestCase(TestCase):
         self.signup_url = reverse('userauths:sign-up') 
 
     # 1. CASE 1: Đăng ký thành công (Happy Path)
-    @patch('captcha.fields.ReCaptchaField.clean')
+    @patch('django_recaptcha.fields.ReCaptchaField.clean')
     def test_signup_happy_path(self, mock_captcha_clean):
         # Giả lập Captcha hợp lệ
         mock_captcha_clean.return_value = 'PASSED'
@@ -80,7 +80,7 @@ class UserRegistrationParetoTestCase(TestCase):
         self.assertEqual(profile.user_type, 'Customer')
 
     # 2. CASE 2: Bắt lỗi Email đã tồn tại (Data Integrity)
-    @patch('captcha.fields.ReCaptchaField.clean')
+    @patch('django_recaptcha.fields.ReCaptchaField.clean')
     def test_signup_email_already_exists(self, mock_captcha_clean):
         mock_captcha_clean.return_value = 'PASSED'
         
@@ -110,7 +110,7 @@ class UserRegistrationParetoTestCase(TestCase):
         self.assertIn('email', form.errors)
 
     # 3. CORE CASE 3: Bắt lỗi Mật khẩu không khớp (Business Logic)
-    @patch('captcha.fields.ReCaptchaField.clean')
+    @patch('django_recaptcha.fields.ReCaptchaField.clean')
     def test_signup_password_mismatch(self, mock_captcha_clean):
         mock_captcha_clean.return_value = 'PASSED'
         
@@ -150,7 +150,7 @@ class UserLoginTestCase(TestCase):
         )
 
     # 1. CORE CASE 1: Đăng nhập thành công (Happy Path)
-    @patch('captcha.fields.ReCaptchaField.clean')
+    @patch('django_recaptcha.fields.ReCaptchaField.clean')
     def test_login_successful(self, mock_captcha_clean):
         mock_captcha_clean.return_value = 'PASSED' # Giả lập vượt qua Captcha
         
@@ -168,7 +168,7 @@ class UserLoginTestCase(TestCase):
         self.assertEqual(str(self.client.session['_auth_user_id']), str(self.test_user.id))
 
     # 2. CORE CASE 2: Sai mật khẩu / Sai Email
-    @patch('captcha.fields.ReCaptchaField.clean')
+    @patch('django_recaptcha.fields.ReCaptchaField.clean')
     def test_login_wrong_credentials(self, mock_captcha_clean):
         mock_captcha_clean.return_value = 'PASSED'
         
@@ -222,7 +222,7 @@ class UserLoginTestCase(TestCase):
         self.assertRedirects(response, self.index_url)
 
 
-@patch('captcha.fields.ReCaptchaField.clean', return_value='PASSED')
+@patch('django_recaptcha.fields.ReCaptchaField.clean', return_value='PASSED')
 class NextRedirectTests(TestCase):
     UNSAFE = ('//evil.com', 'https://evil.com', r'/\evil.com', 'javascript:alert(1)', 'store:index', 'undefined')
 
@@ -262,7 +262,7 @@ def signup_data(**overrides):
     }
 
 
-@patch('captcha.fields.ReCaptchaField.clean', return_value='PASSED')
+@patch('django_recaptcha.fields.ReCaptchaField.clean', return_value='PASSED')
 class EmailNormalizationTests(TestCase):
     def test_signup_lowercases_email_and_rejects_case_variant(self, _captcha):
         url = reverse('userauths:sign-up')
@@ -347,7 +347,7 @@ class UserAdminTests(TestCase):
 
 
 @override_settings(AXES_ENABLED=True, AXES_FAILURE_LIMIT=3)
-@patch('captcha.fields.ReCaptchaField.clean', return_value='PASSED')
+@patch('django_recaptcha.fields.ReCaptchaField.clean', return_value='PASSED')
 class LoginLockoutTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_superuser(username='admin', email='admin@example.com', password=PASSWORD)

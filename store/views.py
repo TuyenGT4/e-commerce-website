@@ -358,9 +358,9 @@ def stripe_webhook(request):
         event = stripe.Webhook.construct_event(
             request.body, request.headers.get("Stripe-Signature", ""), settings.STRIPE_WEBHOOK_SECRET
         )
-    except (ValueError, stripe.error.SignatureVerificationError):
+    except (ValueError, stripe.SignatureVerificationError):
         return HttpResponse(status=400)
-    return handle_webhook(payment_service.handle_stripe_event, event)
+    return handle_webhook(payment_service.handle_stripe_event, payment_service.as_dict(event))
 
 @csrf_exempt
 @require_POST

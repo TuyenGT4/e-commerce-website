@@ -5,8 +5,8 @@ from django.contrib.auth.password_validation import validate_password
 from plugin.image_upload import SafeImageField
 from userauths.models import Profile, User
 
-from captcha.fields import ReCaptchaField
-from captcha.widgets import ReCaptchaV2Checkbox
+from django_recaptcha.fields import ReCaptchaField
+from django_recaptcha.widgets import ReCaptchaV2Checkbox
 
 USER_TYPE = (
     ("Vendor", "Vendor"),

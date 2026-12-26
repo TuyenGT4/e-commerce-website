@@ -137,10 +137,10 @@ class Product(models.Model):
             models.Index(fields=["vendor", "status"], name="product_vendor_status_idx"),
         ]
         constraints = [
-            models.CheckConstraint(check=models.Q(price__gte=0), name="product_price_gte_0"),
-            models.CheckConstraint(check=models.Q(regular_price__gte=0), name="product_regular_price_gte_0"),
-            models.CheckConstraint(check=models.Q(shipping__gte=0), name="product_shipping_gte_0"),
-            models.CheckConstraint(check=models.Q(stock__gte=0), name="product_stock_gte_0"),
+            models.CheckConstraint(condition=models.Q(price__gte=0), name="product_price_gte_0"),
+            models.CheckConstraint(condition=models.Q(regular_price__gte=0), name="product_regular_price_gte_0"),
+            models.CheckConstraint(condition=models.Q(shipping__gte=0), name="product_shipping_gte_0"),
+            models.CheckConstraint(condition=models.Q(stock__gte=0), name="product_stock_gte_0"),
         ]
 
     def clean(self):
@@ -226,7 +226,7 @@ class Cart(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["cart_id", "product", "size", "color"], name="unique_cart_variant"),
-            models.CheckConstraint(check=models.Q(qty__gte=1), name="cart_qty_gte_1"),
+            models.CheckConstraint(condition=models.Q(qty__gte=1), name="cart_qty_gte_1"),
         ]
 
     def __str__(self):
@@ -245,7 +245,7 @@ class Coupon(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["vendor", "code"], name="unique_coupon_code_per_vendor"),
-            models.CheckConstraint(check=models.Q(discount__gte=1, discount__lte=100), name="coupon_discount_1_100"),
+            models.CheckConstraint(condition=models.Q(discount__gte=1, discount__lte=100), name="coupon_discount_1_100"),
         ]
 
     def __str__(self):

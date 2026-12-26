@@ -68,7 +68,7 @@ INSTALLED_APPS = [
 
     'django_ckeditor_5',
     'anymail',
-    'captcha',
+    'django_recaptcha',
     'import_export',
     'axes',
 ]
@@ -207,6 +207,12 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# prod.py đổi "staticfiles" sang WhiteNoise, và "default" (media) sang S3 khi USE_S3=True.
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
 AUTH_USER_MODEL = 'userauths.User'
 
 AUTHENTICATION_BACKENDS = [
@@ -298,7 +304,7 @@ LOGOUT_REDIRECT_URL = "userauths:sign-in"
 
 RECAPTCHA_PUBLIC_KEY = env("DJANGO_RECAPTCHA_PUBLIC_KEY", "")
 RECAPTCHA_PRIVATE_KEY = env("DJANGO_RECAPTCHA_PRIVATE_KEY", "")
-SILENCED_SYSTEM_CHECKS = ['captcha.recaptcha_test_key_error']
+SILENCED_SYSTEM_CHECKS = ['django_recaptcha.recaptcha_test_key_error']
 
 # Đường dẫn trang quản trị, ví dụ "admin/". Để rỗng thì urls.py không mở trang quản trị.
 ADMIN_URL = env("ADMIN_URL", "admin/")

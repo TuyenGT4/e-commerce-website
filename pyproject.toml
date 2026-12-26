@@ -4,27 +4,27 @@ version = "0.1.0"
 description = "FastCart: website thương mại điện tử nhiều nhà bán (Django)"
 readme = "huong_dan_chay_django.md"
 requires-python = ">=3.12,<3.13"
-# Giữ nguyên phiên bản đang dùng để không đổi hành vi app.
+# Django giữ ở nhánh LTS 5.2 (hỗ trợ đến 04/2028). Các gói khác đặt cận dưới, uv.lock ghim bản chính xác.
 dependencies = [
-    "Django>=4.2.30,<4.3",
-    "environs==9.5.0",
-    "marshmallow<4", # environs 9.5.0 hỏng với marshmallow 4
-    "django-jazzmin==2.6.0",
-    "django-ckeditor-5==0.2.10",
-    "django-anymail==9.1",
-    "django-recaptcha==3.0.0", # bản 4 đổi tên module `captcha`
-    "django-import-export==3.2.0",
-    "shortuuid==1.0.11",
-    "stripe==7.0.0",
-    "requests>=2.31",
-    "whitenoise==5.2.0",
-    "psycopg2-binary==2.9.9",
-    "pillow", # bắt buộc cho ImageField
+    "Django>=5.2.19,<5.3",
+    "environs>=15.3.1",
+    "django-jazzmin>=4.4.0",
+    "django-ckeditor-5>=0.2.20",
+    "django-anymail>=15.3",
+    "django-recaptcha>=4.1.0",
+    "django-import-export[ods,xls,xlsx,yaml]>=4.4.8", # bản 4 không còn tự kéo các định dạng này
+    "django-storages[s3]>=1.14.6", # chỉ dùng khi USE_S3=True
+    "shortuuid>=1.0.13",
+    "stripe>=17.2.0,<18", # bản lớn của stripe hay đổi API, nâng có chủ đích
+    "requests>=2.34.2",
+    "whitenoise>=6.12.0",
+    "psycopg2-binary>=2.9.13",
+    "pillow>=13.0.0", # bắt buộc cho ImageField
     "nh3>=0.3.8", # lọc HTML mô tả sản phẩm
-    "django-axes>=8.3.1", # khóa đăng nhập khi dò mật khẩu
+    "django-axes>=9.1.1", # khóa đăng nhập khi dò mật khẩu
     "celery>=5.7.0",
     "redis>=8.2.1,<9", # celery chưa hỗ trợ redis 9
-    "django-redis>=6.0.0",
+    "django-redis>=7.0.0",
 ]
 
 [dependency-groups]
@@ -37,7 +37,7 @@ dev = [
     "bandit",
     "pip-audit",
 ]
-prod = ["gunicorn>=22"]
+prod = ["gunicorn>=27"]
 
 [tool.pytest.ini_options]
 # Dùng --ds thay cho DJANGO_SETTINGS_MODULE: biến môi trường cùng tên sẽ thắng giá trị

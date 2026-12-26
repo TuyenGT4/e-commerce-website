@@ -44,7 +44,9 @@ PAYPAL_SIGNATURE_HEADERS = {
     "transmission_time": "PAYPAL-TRANSMISSION-TIME",
 }
 
-stripe.default_http_client = stripe.http_client.RequestsClient(timeout=REQUEST_TIMEOUT)
+stripe.default_http_client = stripe.RequestsClient(timeout=REQUEST_TIMEOUT)
+# SDK mới tự thử lại 2 lần, một lời gọi có thể kéo hơn 30 giây và bị gunicorn giết giữa chừng.
+stripe.max_network_retries = 0
 
 
 def to_cents(amount):
@@ -136,11 +138,16 @@ def _record_payment(order, method, payment_id):
 # --- Stripe ----------------------------------------------------------------
 
 
+def as_dict(value):
+    """StripeObject không phải dict (không có .get), nên đổi sang dict ngay khi nhận từ SDK."""
+    return value.to_dict() if isinstance(value, stripe.StripeObject) else value
+
+
 def _stripe_call(function, *args, **kwargs):
     stripe.api_key = settings.STRIPE_SECRET_KEY
     try:
-        return function(*args, **kwargs)
-    except stripe.error.StripeError as error:
+        return as_dict(function(*args, **kwargs))
+    except stripe.StripeError as error:
         logger.warning("Stripe request failed: %s", type(error).__name__)
         raise GatewayError("Stripe is not available right now, please try again") from error
 
@@ -154,7 +161,7 @@ def create_stripe_session(order, *, success_url, cancel_url):
     session = _stripe_call(
         stripe.checkout.Session.create,
         mode="payment",
-        payment_method_types=["card"],
+        allowed_payment_method_types=["card"],
         customer_email=order.email or None,
         client_reference_id=order.order_id,
         metadata=metadata,

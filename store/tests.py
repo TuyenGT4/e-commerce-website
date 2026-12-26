@@ -765,7 +765,7 @@ class InventoryTests(CheckoutTestCase):
         Order.objects.filter(pk=order.pk).update(
             date=timezone.now() - timedelta(hours=3), stripe_session_id="cs_1"
         )
-        error = stripe.error.InvalidRequestError("complete", None)
+        error = stripe.InvalidRequestError("complete", None)
         with patch("stripe.checkout.Session.expire", side_effect=error), \
                 patch("stripe.checkout.Session.retrieve", return_value={"status": "complete"}):
             call_command("expire_unpaid_orders", stdout=StringIO())
@@ -926,7 +926,7 @@ class StripeTests(CheckoutTestCase):
         url = store_url("coupon_apply", self.order.order_id)
 
         # Khách đã trả tiền ở tab khác: không được đổi tổng tiền nữa.
-        error = stripe.error.InvalidRequestError("complete", None)
+        error = stripe.InvalidRequestError("complete", None)
         with patch("stripe.checkout.Session.expire", side_effect=error), \
                 patch("stripe.checkout.Session.retrieve", return_value={"status": "complete"}):
             self.client.post(url, {"coupon_code": "HALF"})
@@ -939,11 +939,11 @@ class StripeTests(CheckoutTestCase):
         self.assertEqual((self.order.sub_total, self.order.stripe_session_id), (100, None))
 
     def test_stripe_outage_returns_502(self):
-        with patch("stripe.checkout.Session.create", side_effect=stripe.error.APIConnectionError("down")):
+        with patch("stripe.checkout.Session.create", side_effect=stripe.APIConnectionError("down")):
             response = self.client.post(store_url("stripe_payment", self.order.order_id))
         self.assertEqual(response.status_code, 502)
 
-        with patch("stripe.checkout.Session.retrieve", side_effect=stripe.error.APIConnectionError("down")):
+        with patch("stripe.checkout.Session.retrieve", side_effect=stripe.APIConnectionError("down")):
             response = self.client.get(
                 store_url("stripe_payment_verify", self.order.order_id), {"session_id": "cs_1"}
             )
