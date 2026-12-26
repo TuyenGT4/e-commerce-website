@@ -25,6 +25,12 @@ CACHES = {
     }
 }
 
+# Task chạy ngay trong test. Broker trong bộ nhớ để không bao giờ chạm tới Redis thật.
+CELERY_TASK_ALWAYS_EAGER = True
+CELERY_BROKER_URL = "memory://"
+CELERY_RESULT_BACKEND = None
+CELERY_TASK_IGNORE_RESULT = True
+
 # Ảnh tải lên trong test chỉ nằm trong bộ nhớ, không ghi vào media/.
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.InMemoryStorage"},

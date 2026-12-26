@@ -1,8 +1,10 @@
 {% autoescape off %}Hi {{ order.full_name }},
 
 Thank you for your order #{{ order.order_id }}. We have received your payment.
-{% for item in order_items %}
-- {{ item.product_title }} x {{ item.qty }}: ${{ item.sub_total }}{% endfor %}
+{% for item in items %}
+- {{ item.product_title }} x {{ item.qty }}: ${{ item.sub_total }}{% if item.color %}
+  Color: {{ item.color }}{% endif %}{% if item.size %}
+  Size: {{ item.size }}{% endif %}{% endfor %}
 
 Sub-total: ${{ order.sub_total }}{% if order.saved %} (after a ${{ order.saved }} discount){% endif %}
 Shipping: ${{ order.shipping }}

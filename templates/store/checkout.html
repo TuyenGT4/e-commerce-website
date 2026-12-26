@@ -38,12 +38,12 @@
           style="overflow-y: scroll; max-height: 650px; overflow-x: hidden"
           class="p-3"
         >
-          {% for item in order.order_items.all %}
+          {% for item in order.order_items %}
           <div class="shadow rounded mb-3">
             <div class="row d-flex align-items-center p-3">
               <div class="col-lg-4 d-flex gap-3">
                 <img
-                  src="{{item.product.image.url}}"
+                  src="{{item.product.get_image_url}}"
                   alt=""
                   style="width: 100px; height: 100px; object-fit: cover"
                 />

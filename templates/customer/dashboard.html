@@ -31,7 +31,7 @@
                             </span>
                             <div class="ms-4">
                                 <div class="d-flex">
-                                    <h5 class="mb-0 fw-bold">{{orders.count}}</h5>
+                                    <h5 class="mb-0 fw-bold">{{orders.paginator.count}}</h5>
                                 </div>
                                 <p class="mb-0 h6 fw-semibold">Orders</p>
                             </div>
@@ -89,12 +89,12 @@
                         <div class="ord_list_body text-left">
                             <!-- Single Item -->
                             
-                            {% for item in order.order_items.all %}
+                            {% for item in order.order_items %}
                                 <div class="row align-items-center justify-content-center m-0 py-4 br-bottom">
                                     <div class="col-xl-6 col-lg-5 col-md-5 col-12">
                                         <div class="cart_single d-flex align-items-start mfliud-bot gap-3">
                                             <div class="cart_selected_single_thumb">
-                                                <a href="{% url 'store:product_detail' item.product.slug %}"><img src="{{item.product.image.url}}" width="75" class="img-fluid rounded" alt="" /></a>
+                                                <a href="{% url 'store:product_detail' item.product.slug %}"><img src="{{item.product.get_image_url}}" width="75" class="img-fluid rounded" alt="" /></a>
                                             </div>
                                             <div class="cart_single_caption pl-3">
                                                 <h4 class="product_title fs-sm ft-medium mb-1 lh-1"> <a href="{% url 'store:product_detail' item.product.slug %}">{{item.product_title}}</a></h4>
@@ -142,6 +142,7 @@
                 {% empty %}
                 <p>No orders yet</p>
                 {% endfor %}
+                {% include 'partials/_pagination.html' with page=orders %}
                     
             </div>
         </div>

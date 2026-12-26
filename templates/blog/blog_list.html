@@ -16,7 +16,7 @@
                             <div class="_blog_thumb mb-2">
                                 <a href="{% url 'blog:blog_detail' blog.slug %}" class="d-block">
                                     {% if blog.image %}
-                                        <img src="{{blog.image.url}}" style="width: 100%; height: 200px; border-radius: 5px;" class="img-fluid rounded" alt="" />
+                                        {% if blog.image %}<img src="{{blog.image.url}}" style="width: 100%; height: 200px; border-radius: 5px;" class="img-fluid rounded" alt="" />{% endif %}
                                     {% endif %}
                                 </a>
                             </div>
@@ -33,33 +33,7 @@
             </div>
 
             <nav>
-                <ul class="pagination">
-                    {% if blogs.has_previous %}
-                        <li class="page-item">
-                            <a class="page-link" href="?page={{ blogs.previous_page_number }}">Previous</a>
-                        </li>
-                    {% else %}
-                        <li class="page-item disabled">
-                            <span class="page-link">Previous</span>
-                        </li>
-                    {% endif %}
-
-                    {% for num in blogs.paginator.page_range %}
-                        <li class="page-item {% if blogs.number == num %}active{% endif %}">
-                            <a class="page-link" href="?page={{ num }}">{{ num }}</a>
-                        </li>
-                    {% endfor %}
-
-                    {% if blogs.has_next %}
-                        <li class="page-item">
-                            <a class="page-link" href="?page={{ blogs.next_page_number }}">Next</a>
-                        </li>
-                    {% else %}
-                        <li class="page-item disabled">
-                            <span class="page-link">Next</span>
-                        </li>
-                    {% endif %}
-                </ul>
+                {% include 'partials/_pagination.html' with page=blogs %}
             </nav>
         </div>
     </section>

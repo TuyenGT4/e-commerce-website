@@ -8,6 +8,7 @@ from PIL import Image
 
 from customer.models import Notifications as CustomerNotifications
 from ecom_web.testing import image_upload, make_customer, make_order, make_product, make_vendor
+from plugin.image_upload import process_uploaded_image
 from store.models import Coupon, Gallery, OrderItem, Product, Review, Variant, VariantItem
 from userauths.models import Profile, User
 from vendor import views as vendor_views
@@ -240,6 +241,32 @@ class CrossVendorTests(VendorTestCase):
 
         self.assertEqual([row["order_count"] for row in vendor_views.get_monthly_sales(self.vendor_a)], [1])
 
+    def test_revenue_and_sales_only_count_paid_orders(self):
+        for status in ("Paid", "Processing", "Failed"):
+            make_order(self.customer, self.product, payment_status=status)
+        self.client.force_login(self.vendor_a)
+
+        dashboard = self.client.get(vendor_url("dashboard")).context
+        [product] = self.client.get(vendor_url("products")).context["products"]
+
+        self.assertEqual(dashboard["revenue"], self.product.price)
+        self.assertEqual(dashboard["data"], "[1]")
+        self.assertEqual(product.order_count, 1)
+
+    def test_gig_logistics_can_be_selected(self):
+        order = make_order(self.customer, self.product)
+        item = order.order_items().get()
+        self.client.force_login(self.vendor_a)
+
+        page = self.client.get(vendor_url("order_item_detail", order.order_id, item.item_id))
+        self.assertContains(page, 'value="GIG Logistics"')
+        self.client.post(
+            vendor_url("update_order_item_status", order.order_id, item.item_id),
+            {"order_status": "Shipped", "shipping_service": "GIG Logistics", "tracking_id": "T1"},
+        )
+        item.refresh_from_db()
+        self.assertEqual(item.shipping_service, "GIG Logistics")
+
     def test_mark_noti_seen_of_other_vendor_is_404(self):
         noti = Notifications.objects.create(user=self.vendor_a, type="New Order")
         CustomerNotifications.objects.create(user=self.vendor_b, type="New Order")
@@ -412,7 +439,7 @@ class UploadTests(VendorTestCase):
     def test_valid_image_is_reencoded_renamed_and_stripped(self):
         exif = Image.Exif()
         exif[0x010E] = "GPS SECRET"
-        for image_format, extension in (("JPEG", "jpg"), ("PNG", "png"), ("WEBP", "webp")):
+        for image_format in ("JPEG", "PNG", "WEBP"):
             with self.subTest(image_format):
                 source = image_upload("../../evil.html", image_format, exif=exif)
                 source = SimpleUploadedFile("evil.html", source.read() + b"<script>alert(1)</script>")
@@ -420,11 +447,23 @@ class UploadTests(VendorTestCase):
 
                 image = Product.objects.filter(name="Upload").latest("id").image
                 content = image.read()
-                self.assertRegex(image.name, rf"^images/[0-9a-f]{{32}}\.{extension}$")
+                self.assertRegex(image.name, r"^images/[0-9a-f]{32}\.webp$")
                 self.assertNotIn(b"<script>", content)
                 self.assertNotIn(b"GPS SECRET", content)
                 with Image.open(BytesIO(content)) as saved:
-                    self.assertEqual((saved.format, saved.size), (image_format, (20, 10)))
+                    self.assertEqual((saved.format, saved.size), ("WEBP", (20, 10)))
+
+    def test_large_image_is_shrunk_to_1600_px_wide_and_keeps_alpha(self):
+        source = Image.effect_noise((2000, 500), 80).convert("RGBA")
+        source.putalpha(128)
+        output = BytesIO()
+        source.save(output, format="PNG")
+
+        clean = process_uploaded_image(SimpleUploadedFile("big.png", output.getvalue()))
+
+        self.assertLess(clean.size, len(output.getvalue()))
+        with Image.open(clean) as saved:
+            self.assertEqual((saved.format, saved.size, saved.mode), ("WEBP", (1600, 400), "RGBA"))
 
     def test_gallery_and_profile_reject_fake_images(self):
         def fake():
@@ -448,4 +487,4 @@ class UploadTests(VendorTestCase):
         self.client.post(vendor_url("profile"), {"full_name": "A", "mobile": "1", "image": image_upload()})
 
         self.assertEqual(self.product.gallery().count(), 2)
-        self.assertRegex(Profile.objects.get(user=self.vendor_a).image.name, r"^accounts/users/[0-9a-f]{32}\.png$")
+        self.assertRegex(Profile.objects.get(user=self.vendor_a).image.name, r"^accounts/users/[0-9a-f]{32}\.webp$")

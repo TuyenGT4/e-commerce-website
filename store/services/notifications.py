@@ -1,35 +1,48 @@
-import logging
-
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
 from store.models import Order
 
-logger = logging.getLogger(__name__)
+SUMMED_FIELDS = ("sub_total", "saved", "shipping", "tax")
 
 
-def send_order_emails(order_pk):
-    """Gửi email cho khách và từng vendor. Lỗi gửi mail chỉ được ghi log, vì đơn đã trả tiền xong."""
+def order_vendor_ids(order_pk):
+    """Các vendor cần nhận email của đơn, mỗi vendor một lần."""
+    items = Order.objects.get(pk=order_pk).order_items().filter(vendor__isnull=False)
+    return sorted(set(items.values_list("vendor_id", flat=True)))
+
+
+def send_customer_order_email(order_pk):
     order = Order.objects.get(pk=order_pk)
-    items = list(order.order_items().select_related("product", "vendor__profile").order_by("id"))
+    if not order.email:
+        return
+    items = order.order_items().order_by("id")
+    _send(
+        f"Your FastCart order #{order.order_id}", "customer/customer_new_order", order.email,
+        {"order": order, "items": items},
+    )
 
-    if order.email:
-        _send(order, "customer/customer_new_order", order.email, {"order": order, "order_items": items})
-    for item in items:
-        if item.vendor:
-            _send(order, "vendor/vendor_new_order", item.vendor.email, {"order": order, "item": item})
+
+def send_vendor_order_email(order_pk, vendor_id):
+    """Một email gộp mọi món của vendor trong đơn. Không có món của vendor khác hay tổng tiền của cả đơn."""
+    order = Order.objects.get(pk=order_pk)
+    items = list(order.order_items().filter(vendor_id=vendor_id).select_related("vendor__profile").order_by("id"))
+    if not items:
+        return
+    totals = {field: sum(getattr(item, field) or 0 for item in items) for field in SUMMED_FIELDS}
+    _send(
+        f"New FastCart order #{order.order_id}", "vendor/vendor_new_order", items[0].vendor.email,
+        {"order": order, "vendor": items[0].vendor, "items": items, "totals": totals},
+    )
 
 
-def _send(order, template, recipient, context):
-    try:
-        message = EmailMultiAlternatives(
-            subject="New Order!",
-            body=render_to_string(f"email/order/{template}.txt", context),
-            from_email=settings.FROM_EMAIL,
-            to=[recipient],
-        )
-        message.attach_alternative(render_to_string(f"email/order/{template}.html", context), "text/html")
-        message.send()
-    except Exception:
-        logger.exception("Could not send %s email for order %s", template, order.order_id)
+def _send(subject, template, recipient, context):
+    message = EmailMultiAlternatives(
+        subject=subject,
+        body=render_to_string(f"email/order/{template}.txt", context),
+        from_email=settings.FROM_EMAIL,
+        to=[recipient],
+    )
+    message.attach_alternative(render_to_string(f"email/order/{template}.html", context), "text/html")
+    message.send()

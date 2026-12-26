@@ -8,6 +8,7 @@ from hashlib import sha256
 from django.conf import settings
 from django.core.cache import cache
 from django.shortcuts import render
+from redis.exceptions import RedisError
 
 logger = logging.getLogger(__name__)
 
@@ -50,13 +51,21 @@ def is_rate_limited(scope, identity):
     limit, window = settings.RATE_LIMITS[scope]
     digest = sha256(str(identity).encode()).hexdigest()
     key = f"rate-limit:{scope}:{digest}"
+    try:
+        return _count_call(key, window) > limit
+    except RedisError:
+        # Redis hỏng thì cho qua: đăng nhập, liên hệ... vẫn dùng được, và django-axes vẫn chặn dò mật khẩu.
+        logger.exception("Rate limit is not enforced for %s", scope)
+        return False
+
+
+def _count_call(key, window):
     cache.add(key, 0, window)
     try:
-        count = cache.incr(key)
+        return cache.incr(key)
     except ValueError:  # khóa vừa hết hạn giữa hai lệnh
         cache.set(key, 1, window)
-        count = 1
-    return count > limit
+        return 1
 
 
 def rate_limit(scope, identify=client_ip):

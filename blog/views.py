@@ -5,7 +5,10 @@ from blog import models as blog_models
 from plugin.form_errors import add_form_errors
 from plugin.paginate_queryset import paginate_queryset
 from plugin.rate_limit import rate_limit
+from store.forms import valid_ids
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 
 def blog_list(request):
     blogs_list = blog_models.Blog.objects.filter(status="Published").order_by('-date') 
@@ -48,8 +51,13 @@ def create_comment(request, slug):
 
     return redirect('blog:blog_detail', slug=blog.slug)
 
+@require_POST
+@login_required
 def like_blog(request):
-    blog = get_object_or_404(blog_models.Blog, id=request.POST.get('blog_id'))
+    """Bấm lần đầu là thích, lần sau là bỏ thích. AJAX nhận JSON, form thường quay lại bài viết."""
+    blog = get_object_or_404(
+        blog_models.Blog, id__in=valid_ids([request.POST.get('blog_id', '')]), status="Published"
+    )
     if blog.likes.filter(id=request.user.id).exists():
         blog.likes.remove(request.user)
         liked = False
@@ -62,7 +70,7 @@ def like_blog(request):
         'liked': liked,
     }
 
-    if request.is_ajax():
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         return JsonResponse(context)
 
-    return redirect('blog_detail', slug=blog.slug)
+    return redirect('blog:blog_detail', slug=blog.slug)

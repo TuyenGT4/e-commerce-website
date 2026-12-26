@@ -14,6 +14,7 @@ from plugin.paginate_queryset import paginate_queryset
 from plugin.rate_limit import rate_limit, user_or_ip
 from store import models as store_models
 from store.forms import valid_ids
+from store.services.orders import keep_sold_stock
 from userauths.forms import ProfileForm
 from userauths.views import handle_change_password
 from vendor import forms as vendor_forms
@@ -23,7 +24,7 @@ from vendor.decorators import vendor_required
 def get_monthly_sales(vendor):
     monthly_sales = (
         store_models.OrderItem.objects
-        .filter(vendor=vendor)
+        .filter(vendor=vendor, order__payment_status="Paid")
         .annotate(month=TruncMonth('date'))  # Group by month
         .values('month')  # Select the month field
         .annotate(order_count=Count('id'))  # Count the number of orders per month
@@ -33,13 +34,17 @@ def get_monthly_sales(vendor):
 
 def get_vendor_orders(vendor):
     """Đơn đã trả tiền có hàng của vendor. `vendor_items` chỉ chứa phần hàng của vendor đó."""
-    own_items = store_models.OrderItem.objects.filter(vendor=vendor).select_related("product")
+    own_items = store_models.OrderItem.objects.filter(vendor=vendor).select_related("product__vendor__profile")
     return (
         store_models.Order.objects
         .filter(orderitem__vendor=vendor, payment_status="Paid")
         .distinct()
         .prefetch_related(Prefetch("orderitem_set", queryset=own_items, to_attr="vendor_items"))
     )
+
+def get_vendor_products(vendor):
+    products = store_models.Product.objects.filter(vendor=vendor)
+    return products.with_ratings().with_paid_order_count().order_by("-id")
 
 def is_sole_vendor(order, vendor):
     """Trạng thái cả đơn chỉ được đổi khi mọi món hàng trong đơn đều của vendor này."""
@@ -54,9 +59,10 @@ def sum_items(items):
 
 @vendor_required
 def dashboard(request):
-    products = store_models.Product.objects.filter(vendor=request.user)
+    products = get_vendor_products(request.user)
     orders = store_models.Order.objects.filter(vendors=request.user, payment_status="Paid")
-    revenue = store_models.OrderItem.objects.filter(vendor=request.user).aggregate(total = models.Sum("total"))['total']
+    paid_items = store_models.OrderItem.objects.filter(vendor=request.user, order__payment_status="Paid")
+    revenue = paid_items.aggregate(total=models.Sum("total"))["total"]
     notis = vendor_models.Notifications.objects.filter(user=request.user, seen=False)
     reviews = store_models.Review.objects.filter(product__vendor=request.user)
     rating = store_models.Review.objects.filter(product__vendor=request.user).aggregate(avg = models.Avg("rating"))['avg']
@@ -82,12 +88,11 @@ def dashboard(request):
 
 @vendor_required
 def products(request):
-    products_list = store_models.Product.objects.filter(vendor=request.user)
+    products_list = get_vendor_products(request.user)
     products = paginate_queryset(request, products_list, 10)
 
     context = {
         "products": products,
-        "products_list": products_list,
     }
     return render(request, "vendor/products.html", context)
 
@@ -101,7 +106,6 @@ def orders(request):
 
     context = {
         "orders": orders,
-        "orders_list": orders_list,
     }
 
     return render(request, "vendor/orders.html", context)
@@ -164,7 +168,7 @@ def update_order_item_status(request, order_id, item_id):
 
 @vendor_required
 def coupons(request):
-    coupons_list = store_models.Coupon.objects.filter(vendor=request.user)
+    coupons_list = store_models.Coupon.objects.filter(vendor=request.user).order_by("-id")
     coupons = paginate_queryset(request, coupons_list, 10)
 
     context = {
@@ -210,7 +214,7 @@ def create_coupon(request):
 
 @vendor_required
 def reviews(request):
-    reviews_list = store_models.Review.objects.filter(product__vendor=request.user)
+    reviews_list = store_models.Review.objects.filter(product__vendor=request.user).order_by("-id")
 
     # Giá trị không hợp lệ bị bỏ khỏi cleaned_data, nên coi như không lọc.
     filters = vendor_forms.ReviewFilterForm(request.GET)
@@ -251,7 +255,7 @@ def update_reply(request, id):
 
 @vendor_required
 def notis(request):
-    notis_list = vendor_models.Notifications.objects.filter(user=request.user, seen=False)
+    notis_list = vendor_models.Notifications.objects.filter(user=request.user, seen=False).order_by("-id")
     notis = paginate_queryset(request, notis_list, 10)
 
     context = {
@@ -368,17 +372,6 @@ def save_variant_items(variant, post, index):
             return form
         form.save()
     return None
-
-
-def keep_sold_stock(product, initial_stock):
-    """
-    Kho có thể đã bị đơn hàng trừ trong lúc vendor mở form. Chỉ áp phần vendor thay đổi
-    (giá trị gửi lên trừ giá trị lúc mở form) vào kho hiện tại.
-    """
-    if not product.pk or not (initial_stock or "").isdecimal():
-        return
-    current = store_models.Product.objects.select_for_update().values_list("stock", flat=True).get(pk=product.pk)
-    product.stock = max(current + product.stock - int(initial_stock), 0)
 
 
 def save_product_changes(product_form, gallery_forms, post):

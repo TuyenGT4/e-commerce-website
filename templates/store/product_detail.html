@@ -3,12 +3,12 @@
     <div class="container">
         <div class="row">
             <div class="col-xl-6 col-lg-6 col-md-12 col-sm-12">
-                <div class="sp-loading"><img src="{{product.image.url}}" alt="" /><br />LOADING IMAGES</div>
+                <div class="sp-loading"><img src="{{product.get_image_url}}" alt="" /><br />LOADING IMAGES</div>
                 <div class="sp-wrap">
-                    <a href="{{product.image.url}}"><img style="height: 600px; width: 100%; object-fit: cover; border-radius: 20px;" src="{{product.image.url}}" alt="" /></a>
+                    <a href="{{product.get_image_url}}"><img style="height: 600px; width: 100%; object-fit: cover; border-radius: 20px;" src="{{product.get_image_url}}" alt="" /></a>
 
                     {% for image in product.gallery.all %}
-                    <a href="{{image.image.url}}"><img src="{{image.image.url}}" alt="" /></a>
+                    <a href="{{image.get_image_url}}"><img src="{{image.get_image_url}}" alt="" /></a>
                     {% endfor %}
                 </div>
             </div>
@@ -20,28 +20,8 @@
                         <h2 class="ft-bold mb-1">{{product.name}}</h2>
                         <div class="text-left">
                             <div class="star-rating align-items-center d-flex justify-content-left mb-1 p-0">
-                                {% if product.average_rating > 0 and product.average_rating < 2 %}
-                                <i class="fas fa-star text-warning"></i>
-                                {% elif product.average_rating > 1 and product.average_rating < 3 %}
-                                <i class="fas fa-star text-warning"></i>
-                                <i class="fas fa-star text-warning"></i>
-                                {% elif product.average_rating > 2 and product.average_rating < 4 %}
-                                <i class="fas fa-star text-warning"></i>
-                                <i class="fas fa-star text-warning"></i>
-                                <i class="fas fa-star text-warning"></i>
-                                {% elif product.average_rating > 3 and product.average_rating < 5 %}
-                                <i class="fas fa-star text-warning"></i>
-                                <i class="fas fa-star text-warning"></i>
-                                <i class="fas fa-star text-warning"></i>
-                                <i class="fas fa-star text-warning"></i>
-                                {% elif product.average_rating > 4 %}
-                                <i class="fas fa-star text-warning"></i>
-                                <i class="fas fa-star text-warning"></i>
-                                <i class="fas fa-star text-warning"></i>
-                                <i class="fas fa-star text-warning"></i>
-                                <i class="fas fa-star text-warning"></i>
-                                {% endif %}
-                                <span class="small ms-2">({{ product.active_reviews.count }} Reviews)</span>
+                                {% if product.avg_rating %}{% include 'partials/_rating_stars.html' with rating=product.avg_rating %}{% endif %}
+                                <span class="small ms-2">({{ product.review_count }} Reviews)</span>
                             </div>
                             <div class="elis_rty mt-3">
                                 <span class="ft-medium text-muted line-through fs-md me-3"> {% if product.regular_price %} ${{product.regular_price}} {% endif %} </span>
@@ -100,7 +80,7 @@
                                 <button type="button" class="btn btn-sm bg-primary text-white rounded add_to_cart" data-id="{{product.id}}">Add to cart <i class="fas fa-shopping-cart ms-2"></i></button>
                             </div>
                             <div class="">
-                                <button class="btn btn-sm bg-primary text-white rounded" data-toggle="button"><i class="fas fa-heart mr-2"></i></button>
+                                <button class="btn btn-sm bg-primary text-white rounded" data-bs-toggle="button"><i class="fas fa-heart mr-2"></i></button>
                             </div>
                         </div>
                     </div>
@@ -133,13 +113,13 @@
             <div class="col-xl-11 col-lg-12 col-md-12 col-sm-12">
                 <ul class="nav nav-tabs b-0 d-flex align-items-center justify-content-center simple_tab_links mb-4" id="myTab" role="tablist">
                     <li class="nav-item" role="presentation">
-                        <a class="nav-link active" id="description-tab" href="#description" data-toggle="tab" role="tab" aria-controls="description" aria-selected="true">Description</a>
+                        <a class="nav-link active" id="description-tab" href="#description" data-bs-toggle="tab" role="tab" aria-controls="description" aria-selected="true">Description</a>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <a class="nav-link" href="#information" id="information-tab" data-toggle="tab" role="tab" aria-controls="information" aria-selected="false">Additional information</a>
+                        <a class="nav-link" href="#information" id="information-tab" data-bs-toggle="tab" role="tab" aria-controls="information" aria-selected="false">Additional information</a>
                     </li>
                     <li class="nav-item" role="presentation">
-                        <a class="nav-link" href="#reviews" id="reviews-tab" data-toggle="tab" role="tab" aria-controls="reviews" aria-selected="false">Reviews</a>
+                        <a class="nav-link" href="#reviews" id="reviews-tab" data-bs-toggle="tab" role="tab" aria-controls="reviews" aria-selected="false">Reviews</a>
                     </li>
                 </ul>
 
@@ -241,38 +221,16 @@
                     <div class="product_grid card b-0  rounded-3 shadow m-2 p-2">
                         <div class="card-body p-0">
                             <div class="shop_thumb position-relative">
-                                <a class="card-img-top d-block overflow-hidden" href="{% url 'store:product_detail' p.slug %}"><img class="card-img-top" style="width: 100%; height: 230px; object-fit: cover;" src="{{p.image.url}}" alt="..." /></a>
+                                <a class="card-img-top d-block overflow-hidden" href="{% url 'store:product_detail' p.slug %}"><img class="card-img-top" style="width: 100%; height: 230px; object-fit: cover;" src="{{p.get_image_url}}" alt="..." /></a>
                             </div>
                         </div>
                         <div class="card-footer b-0 p-0 pt-2 bg-white d-flex align-items-start justify-content-between">
                             <div class="text-left">
                                 <div class="text-left">
-                                    <div class="elso_titl"><span class="small"><a href="{% url 'store:category' p.category.id %}">{{p.category.title}}</a></span></div>
+                                    <div class="elso_titl"><span class="small">{% if p.category %}<a href="{% url 'store:category' p.category.id %}">{{p.category.title}}</a>{% endif %}</span></div>
                                     <h5 class="fs-md mb-0 lh-1 mb-1"><a href="{% url 'store:product_detail' p.slug %}">{{p.name}}</a></h5>
                                         <div class="star-rating align-items-center d-flex justify-content-left mb-2 p-0 mt-3">
-                                        {% if not p.average_rating  %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% elif p.average_rating > 0 and p.average_rating < 2 %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% elif p.average_rating > 1 and p.average_rating < 3 %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% elif p.average_rating > 2 and p.average_rating < 4 %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% elif p.average_rating > 3 and p.average_rating < 5 %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% elif p.average_rating > 4 %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% endif %}
+                                        {% include 'partials/_rating_stars.html' with rating=p.avg_rating %}
                                     </div>
                                     <div class="elis_rty"><span class="ft-bold text-dark fs-sm">${{p.price}}</span></div>
                                 </div>

@@ -100,10 +100,22 @@ stripe listen --forward-to 127.0.0.1:8000/webhooks/stripe/
 
 ### Hủy đơn quá hạn thanh toán
 
-Kho bị trừ ngay khi tạo đơn. Lệnh sau hủy các đơn chưa trả tiền quá `ORDER_PAYMENT_TIMEOUT_MINUTES` phút và hoàn kho. Cần chạy định kỳ bằng cron, ví dụ mỗi 10 phút:
+Kho bị trừ ngay khi tạo đơn. Celery Beat hủy các đơn chưa trả tiền quá `ORDER_PAYMENT_TIMEOUT_MINUTES` phút và hoàn kho, mỗi 5 phút một lần. Muốn chạy tay, hoặc không dùng Beat thì đặt cron cho lệnh sau:
 
 ```bash
 uv run python manage.py expire_unpaid_orders
+```
+
+## Redis và Celery
+
+Local không bắt buộc: để trống `REDIS_URL` thì cache nằm trong bộ nhớ và email được gửi ngay trong request. Muốn chạy giống production thì đặt `REDIS_URL`, rồi mở hai terminal:
+
+```bash
+DJANGO_SETTINGS_MODULE=ecom_web.settings.dev uv run celery -A ecom_web worker -l info
+```
+
+```bash
+DJANGO_SETTINGS_MODULE=ecom_web.settings.dev uv run celery -A ecom_web beat -l info
 ```
 
 ## Kiểm tra code
@@ -154,6 +166,16 @@ Test dùng SQLite trong bộ nhớ, không cần `.env` hay PostgreSQL.
 
    ```bash
    uv run --no-sync gunicorn ecom_web.wsgi
+   ```
+
+   Cần chạy thêm hai tiến trình nền, và chỉ một `beat` cho cả hệ thống:
+
+   ```bash
+   uv run --no-sync celery -A ecom_web worker -l info
+   ```
+
+   ```bash
+   uv run --no-sync celery -A ecom_web beat -l info
    ```
 
 Lưu ý:

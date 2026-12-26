@@ -3,6 +3,8 @@ from shortuuid.django_fields import ShortUUIDField
 from userauths.models import User
 from django.utils.text import slugify
 
+from plugin.image_url import image_url
+
 NOTIFICATION_TYPE = (
     ("New Order", "New Order"),
     ("New Review", "New Review"),
@@ -37,6 +39,9 @@ class Vendor(models.Model):
 
     def __str__(self):
         return str(self.store_name)
+
+    def get_image_url(self):
+        return image_url(self.image)
 
     def save(self, *args, **kwargs):
         if not self.slug:

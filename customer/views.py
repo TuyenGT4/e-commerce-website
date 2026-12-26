@@ -15,10 +15,21 @@ from userauths.forms import ProfileForm
 from userauths.models import Profile
 from userauths.views import handle_change_password
 
+ORDERS_PER_PAGE = 10
+
+def get_customer_orders(customer):
+    items = store_models.OrderItem.objects.select_related("product__vendor__profile")
+    return (
+        store_models.Order.objects
+        .filter(customer=customer)
+        .prefetch_related(models.Prefetch("orderitem_set", queryset=items))
+    )
+
 @login_required
 def dashboard(request):
-    orders = store_models.Order.objects.filter(customer=request.user)
-    total_spent = store_models.Order.objects.filter(customer=request.user).aggregate(total = models.Sum("total"))['total']
+    orders = paginate_queryset(request, get_customer_orders(request.user), ORDERS_PER_PAGE)
+    paid_orders = store_models.Order.objects.filter(customer=request.user, payment_status="Paid")
+    total_spent = paid_orders.aggregate(total=models.Sum("total"))["total"]
     notis = customer_models.Notifications.objects.filter(user=request.user, seen=False)
 
     context = {
@@ -31,7 +42,7 @@ def dashboard(request):
 
 @login_required
 def orders(request):
-    orders = store_models.Order.objects.filter(customer=request.user)
+    orders = paginate_queryset(request, get_customer_orders(request.user), ORDERS_PER_PAGE)
 
     context = {
         "orders": orders,
@@ -41,7 +52,7 @@ def orders(request):
 
 @login_required
 def order_detail(request, order_id):
-    order = get_object_or_404(store_models.Order, customer=request.user, order_id=order_id)
+    order = get_object_or_404(get_customer_orders(request.user), order_id=order_id)
 
     context = {
         "order": order,
@@ -65,12 +76,17 @@ def order_item_detail(request, order_id, item_id):
 
 @login_required
 def wishlist(request):
-    wishlist_list = customer_models.Wishlist.objects.filter(user=request.user)
+    products = store_models.Product.objects.select_related("category").with_ratings()
+    wishlist_list = (
+        customer_models.Wishlist.objects
+        .filter(user=request.user)
+        .order_by("-id")
+        .prefetch_related(models.Prefetch("product", queryset=products))
+    )
     wishlist = paginate_queryset(request, wishlist_list, 6)
 
     context = {
         "wishlist": wishlist,
-        "wishlist_list": wishlist_list,
     }
 
     return render(request, "customer/wishlist.html", context)
@@ -100,7 +116,7 @@ def add_to_wishlist(request, id):
 
 @login_required
 def notis(request):
-    notis_list = customer_models.Notifications.objects.filter(user=request.user, seen=False)
+    notis_list = customer_models.Notifications.objects.filter(user=request.user, seen=False).order_by("-id")
     notis = paginate_queryset(request, notis_list, 10)
 
     context = {

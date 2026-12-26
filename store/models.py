@@ -2,12 +2,14 @@ from decimal import Decimal
 
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Coalesce
 from shortuuid.django_fields import ShortUUIDField
 from django.utils import timezone
 from django.utils.text import slugify
 from django_ckeditor_5.fields import CKEditor5Field
 
 from plugin.html_sanitizer import sanitize_html
+from plugin.image_url import image_url
 from userauths import models as user_models
 
 import shortuuid
@@ -70,16 +72,43 @@ class Category(models.Model):
 
     def __str__(self):
         return self.title
-    
-    def products(self):
-        return Product.objects.filter(category=self)
-    
+
+    def get_image_url(self):
+        return image_url(self.image)
+
+
+class ProductQuerySet(models.QuerySet):
+    def with_ratings(self):
+        """
+        Thêm avg_rating và review_count, chỉ tính review đã duyệt.
+
+        Không lọc theo reviews__... trên cùng queryset: bộ lọc dùng chung JOIN nên làm sai hai số này.
+        Truy vấn có GROUP BY bỏ qua Meta.ordering, nên phải gọi order_by() khi phân trang.
+        """
+        active = models.Q(reviews__active=True)
+        return self.annotate(
+            avg_rating=models.Avg("reviews__rating", filter=active),
+            review_count=models.Count("reviews", filter=active),
+        )
+
+    def with_paid_order_count(self):
+        """Dùng subquery vì JOIN thêm một bảng nữa sẽ nhân số dòng của review."""
+        paid_items = (
+            OrderItem.objects
+            .filter(product=models.OuterRef("pk"), vendor=models.OuterRef("vendor"), order__payment_status="Paid")
+            .order_by()
+            .values("product")
+            .annotate(total=models.Count("pk"))
+        )
+        return self.annotate(order_count=Coalesce(models.Subquery(paid_items.values("total")), 0))
+
+
 class Product(models.Model):
     name = models.CharField(max_length=100)
     image = models.ImageField(upload_to="images", blank=True, null=True, default="product.jpg")
     description = CKEditor5Field('Text', config_name='extends')
     
-    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True)
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name="products")
 
     price = models.DecimalField(max_digits=12, decimal_places=2, default=ZERO, blank=True, verbose_name="Sale Price", validators=[MinValueValidator(0)])
     regular_price = models.DecimalField(max_digits=12, decimal_places=2, default=ZERO, blank=True, verbose_name="Regular Price", validators=[MinValueValidator(0)])
@@ -96,6 +125,8 @@ class Product(models.Model):
     slug = models.SlugField(max_length=SLUG_MAX_LENGTH, unique=True, blank=True)
     
     date = models.DateTimeField(default=timezone.now)
+
+    objects = ProductQuerySet.as_manager()
 
     class Meta:
         ordering = ['-id']
@@ -134,8 +165,8 @@ class Product(models.Model):
     def variants(self):
         return Variant.objects.filter(product=self)
 
-    def vendor_orders(self):
-        return OrderItem.objects.filter(product=self, vendor=self.vendor)
+    def get_image_url(self):
+        return image_url(self.image)
 
     def save(self, *args, **kwargs):
         if not self.slug :
@@ -171,6 +202,9 @@ class Gallery(models.Model):
 
     def __str__(self):
         return f"{self.product.name} - image"
+
+    def get_image_url(self):
+        return image_url(self.image)
 
 class Cart(models.Model):
     """Một dòng trong giỏ. Các cột tiền chỉ để hiển thị, create_order luôn đọc lại giá từ Product."""
@@ -280,10 +314,10 @@ class Order(models.Model):
         return self.order_id
 
     def order_items(self):
-        return OrderItem.objects.filter(order=self)
-    
-    
-    
+        """Dùng lại dữ liệu của prefetch_related nếu có. Trong template không gọi thêm .all, vì sẽ query lại."""
+        return self.orderitem_set.all()
+
+
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE)
     order_status = models.CharField(max_length=100, choices=ORDER_STATUS, default="Pending")

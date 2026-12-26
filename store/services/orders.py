@@ -50,6 +50,17 @@ def _take_stock(quantities, *, require_published):
     return products
 
 
+def keep_sold_stock(product, initial_stock):
+    """
+    Kho có thể đã bị đơn hàng trừ trong lúc form sửa sản phẩm đang mở. Chỉ áp phần người dùng thay đổi
+    (giá trị gửi lên trừ giá trị lúc mở form) vào kho hiện tại. Phải chạy trong transaction.
+    """
+    if not product.pk or not (initial_stock or "").isdecimal():
+        return
+    current = Product.objects.select_for_update().values_list("stock", flat=True).get(pk=product.pk)
+    product.stock = max(current + product.stock - int(initial_stock), 0)
+
+
 def _check_unpaid_limit(customer):
     """Đơn chưa trả đang giữ hàng, nên mỗi tài khoản chỉ được giữ một số đơn nhất định."""
     # Khóa tài khoản để các request song song với giỏ khác nhau không cùng vượt giới hạn.

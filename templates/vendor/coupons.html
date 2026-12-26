@@ -48,33 +48,7 @@
 
                 
                 {% if coupons %}
-                    <ul class="pagination">
-                        {% if coupons.has_previous %}
-                            <li class="page-item">
-                                <a class="page-link" href="?page={{ coupons.previous_page_number }}">Previous</a>
-                            </li>
-                        {% else %}
-                            <li class="page-item disabled">
-                                <span class="page-link">Previous</span>
-                            </li>
-                        {% endif %}
-
-                        {% for num in coupons.paginator.page_range %}
-                            <li class="page-item {% if coupons.number == num %}active{% endif %}">
-                                <a class="page-link" href="?page={{ num }}">{{ num }}</a>
-                            </li>
-                        {% endfor %}
-
-                        {% if coupons.has_next %}
-                            <li class="page-item">
-                                <a class="page-link" href="?page={{ coupons.next_page_number }}">Next</a>
-                            </li>
-                        {% else %}
-                            <li class="page-item disabled">
-                                <span class="page-link">Next</span>
-                            </li>
-                        {% endif %}
-                    </ul>
+                    {% include 'partials/_pagination.html' with page=coupons %}
                 {% endif %}
                     
             </div>

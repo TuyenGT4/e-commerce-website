@@ -22,7 +22,6 @@ from django.utils import timezone
 from customer.models import Notifications as CustomerNotification
 from store.models import Coupon, Order, OrderItem
 from store.services.errors import GatewayError, PaymentError
-from store.services.notifications import send_order_emails
 from store.services.orders import fail_order, reserve_order_inventory
 from vendor.models import Notifications as VendorNotification
 
@@ -128,7 +127,10 @@ def _record_payment(order, method, payment_id):
         for item in OrderItem.objects.filter(order=order, vendor__isnull=False)
     )
     logger.info("Order %s paid with %s", order.order_id, method)
-    transaction.on_commit(lambda: send_order_emails(order.pk))
+    # store.tasks gọi lại module này, nên phải import ở đây.
+    from store.tasks import queue_order_emails
+
+    transaction.on_commit(lambda: queue_order_emails(order.pk))
 
 
 # --- Stripe ----------------------------------------------------------------
@@ -425,3 +427,26 @@ def handle_paypal_event(event):
         order = Order.objects.filter(order_id=resource.get("custom_id")).first()
         if order:
             fail_order(order.pk)
+
+
+# --- Đơn quá hạn -----------------------------------------------------------
+
+
+def expire_unpaid_orders():
+    """Chuyển các đơn quá hạn thanh toán sang Failed và hoàn kho. Trả về số đơn đã xử lý."""
+    cutoff = timezone.now() - timedelta(minutes=settings.ORDER_PAYMENT_TIMEOUT_MINUTES)
+    overdue = Order.objects.filter(payment_status="Processing", date__lt=cutoff).exclude(
+        payment_hold_until__gt=timezone.now()
+    )
+    expired = 0
+    for order in overdue.order_by("id"):
+        try:
+            if is_stripe_session_open(order):
+                continue
+            close_stripe_session(order)
+        except PaymentError:
+            # Khách vừa trả tiền, hoặc Stripe không trả lời. Lần chạy sau sẽ thử lại.
+            logger.warning("Order %s was not expired because its payment is still open", order.order_id)
+            continue
+        expired += fail_order(order.pk)
+    return expired

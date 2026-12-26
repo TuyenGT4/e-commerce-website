@@ -160,3 +160,15 @@ class ChangePasswordTests(TestCase):
             with self.subTest(area=area):
                 self.client.force_login(user)
                 self.assertContains(self.client.get(reverse(f"{area}:change_password")), 'type="password"', count=3)
+
+
+class DashboardTests(CustomerTestCase):
+    def test_total_spent_only_counts_paid_orders(self):
+        for status in ("Paid", "Processing", "Failed"):
+            make_order(self.owner, self.product, payment_status=status)
+        self.client.force_login(self.owner)
+
+        response = self.client.get(customer_url("dashboard"))
+
+        self.assertEqual(response.context["total_spent"], 100)
+        self.assertEqual(response.context["orders"].paginator.count, 3)

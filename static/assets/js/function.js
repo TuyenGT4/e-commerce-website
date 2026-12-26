@@ -152,17 +152,6 @@ $(document).ready(function () {
         });
     });
 
-    const fetchCountry = () => {
-        fetch("https://api.ipregistry.co/?key=tryout")
-            .then(function (response) {
-                return response.json();
-            })
-            .then(function (payload) {
-                console.log(payload.location.country.name + ", " + payload.location.city);
-            });
-    };
-    fetchCountry();
-
     $(document).on("change", ".search-filter, .category-filter, .rating-filter, input[name='price-filter'], input[name='items-display'], .size-filter, .colors-filter", function () {
         let filters = {
             categories: [],
@@ -203,6 +192,7 @@ $(document).ready(function () {
             success: function (response) {
                 // Replace product list with the filtered products
                 $("#products-list").html(response.html);
+                $("#products-pagination").empty(); // Kết quả lọc hiện hết trên một trang
                 $(".product_count").html(response.product_count);
             },
             error: function (error) {
@@ -257,6 +247,7 @@ $(document).ready(function () {
             success: function (response) {
                 // Replace product list with the filtered products
                 $("#products-list").html(response.html);
+                $("#products-pagination").empty(); // Kết quả lọc hiện hết trên một trang
                 $(".product_count").html(response.product_count);
             },
             error: function (error) {

@@ -1096,7 +1096,7 @@ class StripeTests(CheckoutTestCase):
 
     def test_email_failure_does_not_break_payment(self):
         with patch("store.services.notifications.EmailMultiAlternatives.send", side_effect=OSError), \
-                self.assertLogs("store.services.notifications", "ERROR"), \
+                self.assertLogs("celery.app.trace", "ERROR"), \
                 self.captureOnCommitCallbacks(execute=True):
             self.assertEqual(self.send_event("checkout.session.completed", self.session()).status_code, 200)
         self.assert_status(self.order, "Paid")

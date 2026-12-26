@@ -129,6 +129,42 @@ DATABASES = {
 }
 
 
+# Cache và hàng đợi
+# Không có REDIS_URL thì mỗi tiến trình có cache riêng, nên giới hạn tần suất không dùng chung giữa các worker.
+REDIS_URL = env("REDIS_URL", "")
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": REDIS_URL,
+            "KEY_PREFIX": "fastcart",
+            "OPTIONS": {"SOCKET_CONNECT_TIMEOUT": 2, "SOCKET_TIMEOUT": 2},
+        }
+    }
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+CELERY_BROKER_URL = env("CELERY_BROKER_URL", "") or REDIS_URL
+# Không task nào cần đọc kết quả, nên mặc định không lưu.
+CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", "") or None
+CELERY_TASK_IGNORE_RESULT = CELERY_RESULT_BACKEND is None
+# Không có broker (ví dụ máy local chưa cài Redis) thì task chạy ngay trong request.
+CELERY_TASK_ALWAYS_EAGER = not CELERY_BROKER_URL
+CELERY_TIMEZONE = "UTC"
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+# Redis hỏng thì request chỉ chờ vài giây rồi bỏ qua việc xếp hàng.
+CELERY_BROKER_TRANSPORT_OPTIONS = {"socket_connect_timeout": 2, "socket_timeout": 10}
+CELERY_TASK_PUBLISH_RETRY_POLICY = {"max_retries": 1, "interval_start": 0, "interval_max": 0.2}
+CELERY_BEAT_SCHEDULE = {
+    "expire-unpaid-orders": {
+        "task": "store.tasks.expire_unpaid_orders_task",
+        "schedule": timedelta(minutes=5),
+        # Worker tắt lâu thì bỏ các lượt đã cũ, không chạy dồn.
+        "options": {"expires": 240},
+    },
+}
+
+
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
 
@@ -229,7 +265,7 @@ if PAYPAL_MODE not in PAYPAL_API_URLS:
 PAYPAL_API_BASE_URL = PAYPAL_API_URLS[PAYPAL_MODE]
 
 # Đơn chưa trả tiền giữ hàng trong bao nhiêu phút. Stripe yêu cầu tối thiểu 30.
-# Phiên Stripe hết hạn sau khoảng này, các đơn còn lại do lệnh expire_unpaid_orders dọn.
+# Phiên Stripe hết hạn sau khoảng này, các đơn còn lại do expire_unpaid_orders_task dọn.
 ORDER_PAYMENT_TIMEOUT_MINUTES = env.int('ORDER_PAYMENT_TIMEOUT_MINUTES', 60)
 if not 30 <= ORDER_PAYMENT_TIMEOUT_MINUTES <= 1438:
     raise ImproperlyConfigured("ORDER_PAYMENT_TIMEOUT_MINUTES phải trong khoảng 30 đến 1438.")
@@ -245,6 +281,7 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "webmaster@localhost")
 FROM_EMAIL = env("FROM_EMAIL", DEFAULT_FROM_EMAIL)
 SERVER_EMAIL = env("SERVER_EMAIL", DEFAULT_FROM_EMAIL)
 EMAIL_BACKEND = env("EMAIL_BACKEND", "django.core.mail.backends.smtp.EmailBackend")
+EMAIL_TIMEOUT = 10  # Mail server treo thì không giữ worker mãi.
 
 ANYMAIL = {
     "MAILGUN_API_KEY": env("MAILGUN_API_KEY", None),
@@ -302,7 +339,7 @@ LOGGING = {
         },
         **{
             app: {'handlers': ['console'], 'level': LOG_LEVEL, 'propagate': False}
-            for app in ('blog', 'customer', 'store', 'userauths', 'vendor')
+            for app in ('blog', 'celery', 'customer', 'plugin', 'store', 'userauths', 'vendor')
         },
     },
 }

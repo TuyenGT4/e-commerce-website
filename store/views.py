@@ -26,7 +26,6 @@ from store.services import orders as order_service
 from store.services import payments as payment_service
 from store.services import pricing as pricing_service
 from store.services.errors import GatewayError, PaymentError, ServiceError
-from userauths import models as userauths_models
 
 logger = logging.getLogger(__name__)
 
@@ -41,8 +40,16 @@ def error_response(error):
 def get_own_order(request, order_id):
     return get_object_or_404(store_models.Order, order_id=order_id, customer=request.user)
 
-def index(request):
+HOME_PRODUCTS = 12
+
+
+def published_products():
     products = store_models.Product.objects.filter(status="Published")
+    return products.select_related("category").with_ratings().order_by("-id")
+
+def index(request):
+    # Chỉ sản phẩm mới nhất, để trang chủ không dài mãi. Xem hết ở /shop/.
+    products = published_products()[:HOME_PRODUCTS]
     categories = store_models.Category.objects.all()
     
     context = {
@@ -52,8 +59,10 @@ def index(request):
     return render(request, "store/index.html", context)
 
 def shop(request):
-    products_list = store_models.Product.objects.filter(status="Published")
-    categories = store_models.Category.objects.all()
+    products_list = published_products()
+    categories = store_models.Category.objects.annotate(
+        product_count=models.Count("products", filter=models.Q(products__status="Published"))
+    )
     colors = store_models.VariantItem.objects.filter(variant__name='Color').values('title', 'content').distinct()
     sizes = store_models.VariantItem.objects.filter(variant__name='Size').values('title', 'content').distinct()
     item_display = [
@@ -85,7 +94,6 @@ def shop(request):
 
     context = {
         "products": products,
-        "products_list": products_list,
         "categories": categories,
          'colors': colors,
         'sizes': sizes,
@@ -97,7 +105,7 @@ def shop(request):
 
 def category(request, id):
     category = get_object_or_404(store_models.Category, id=id)
-    products_list = store_models.Product.objects.filter(status="Published", category=category)
+    products_list = published_products().filter(category=category)
 
     query = request.GET.get("q")
     if query:
@@ -107,24 +115,15 @@ def category(request, id):
 
     context = {
         "products": products,
-        "products_list": products_list,
         "category": category,
     }
     return render(request, "store/category.html", context)
 
-def vendors(request):
-    vendors = userauths_models.Profile.objects.filter(user_type="Vendor")
-    
-    context = {
-        "vendors": vendors
-    }
-    return render(request, "store/vendors.html", context)
-
 def product_detail(request, slug):
-    product = get_object_or_404(store_models.Product, status="Published", slug=slug)
+    product = get_object_or_404(published_products(), slug=slug)
     product_stock_range = range(1, (product.stock or 0) + 1)
 
-    related_products = store_models.Product.objects.filter(status="Published", category=product.category).exclude(id=product.id)
+    related_products = published_products().filter(category=product.category).exclude(id=product.id)
 
     context = {
         "product": product,
@@ -385,8 +384,11 @@ def payment_status(request, order_id):
     # Trạng thái luôn đọc từ database, không nhận từ URL.
     return render(request, "store/payment_status.html", {"order": get_own_order(request, order_id)})
 
+def products_with_variant(contents):
+    return store_models.VariantItem.objects.filter(content__in=contents).values("variant__product")
+
 def filter_products(request):
-    products = store_models.Product.objects.filter(status="Published")
+    products = published_products()
 
     # Get filters from the AJAX request
     categories = store_forms.valid_ids(request.GET.getlist('categories[]'))
@@ -410,17 +412,16 @@ def filter_products(request):
 
     # Apply rating filtering
     if rating:
-        products = products.filter(reviews__rating__in=rating, reviews__active=True).distinct()
-
-    
+        reviews = store_models.Review.objects.filter(rating__in=rating, active=True)
+        products = products.filter(pk__in=reviews.values("product"))
 
     # Apply size filtering
     if sizes:
-        products = products.filter(variant__variant_items__content__in=sizes).distinct()
+        products = products.filter(pk__in=products_with_variant(sizes))
 
     # Apply color filtering
     if colors:
-        products = products.filter(variant__variant_items__content__in=colors).distinct()
+        products = products.filter(pk__in=products_with_variant(colors))
 
     # Apply price ordering
     if price_order == 'lowest':
@@ -433,13 +434,14 @@ def filter_products(request):
         products = products.filter(name__icontains=search_filter)
 
     if display:
-        products = products.filter()[:display[0]]
+        products = products[:display[0]]
 
+    products = list(products)
 
     # Render the filtered products as HTML using render_to_string
     html = render_to_string('partials/_store.html', {'products': products})
 
-    return JsonResponse({'html': html, 'product_count': products.count()})
+    return JsonResponse({'html': html, 'product_count': len(products)})
 
 def find_tracked_items(code):
     """tracking_id do vendor tự nhập, nên một mã có thể khớp nhiều món."""

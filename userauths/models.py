@@ -2,6 +2,8 @@ from django.db import models
 from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
 from django.utils import timezone
 
+from plugin.image_url import image_url
+
 
 USER_TYPE = (
     ("Vendor", "Vendor"),
@@ -52,6 +54,9 @@ class Profile(models.Model):
 
     def __str__(self):
         return self.user.username
+
+    def get_image_url(self):
+        return image_url(self.image)
     
     def save(self, *args, **kwargs):
         if not self.full_name:

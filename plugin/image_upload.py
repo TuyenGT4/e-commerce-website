@@ -13,21 +13,20 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 # File nén nhỏ vẫn có thể bung ra hàng GB trong bộ nhớ, nên phải giới hạn cả số điểm ảnh.
 MAX_PIXELS = 40_000_000
 
-# Định dạng Pillow -> (đuôi file, content type, tùy chọn khi lưu)
-IMAGE_FORMATS = {
-    "JPEG": (".jpg", "image/jpeg", {"quality": 90}),
-    "PNG": (".png", "image/png", {}),
-    "WEBP": (".webp", "image/webp", {"quality": 90}),
-}
+INPUT_FORMATS = ("JPEG", "PNG", "WEBP")
+
+# Ảnh nào cũng được lưu thành WebP trong khung này. Cạnh dài nhất mà WebP cho phép là 16383 điểm ảnh.
+MAX_SIZE = (1600, 16383)
+WEBP_QUALITY = 82
 
 INVALID_IMAGE = "Upload a valid JPEG, PNG or WEBP image."
 
 
 def process_uploaded_image(upload):
     """
-    Trả về file ảnh mới chỉ chứa điểm ảnh, với tên ngẫu nhiên.
+    Trả về ảnh WebP mới chỉ chứa điểm ảnh, rộng tối đa 1600px, với tên ngẫu nhiên.
 
-    Định dạng được xác định từ nội dung, không dựa vào tên file hay Content-Type. Ảnh được
+    Định dạng gốc được xác định từ nội dung, không dựa vào tên file hay Content-Type. Ảnh được
     mã hóa lại nên EXIF và dữ liệu nhúng thêm bị loại bỏ.
     """
     if upload.size > MAX_UPLOAD_BYTES:
@@ -35,7 +34,7 @@ def process_uploaded_image(upload):
 
     content = upload.read()
     try:
-        with Image.open(BytesIO(content), formats=list(IMAGE_FORMATS)) as image:
+        with Image.open(BytesIO(content), formats=INPUT_FORMATS) as image:
             image_format = image.format
             if image.width * image.height > MAX_PIXELS:
                 raise ValidationError("The image dimensions are too large.", code="too_many_pixels")
@@ -43,23 +42,22 @@ def process_uploaded_image(upload):
 
         # verify() làm hỏng đối tượng ảnh, nên phải mở lại để đọc điểm ảnh.
         with Image.open(BytesIO(content), formats=[image_format]) as image:
-            clean = _pixels_only(image, image_format)
+            clean = _pixels_only(image)
     except ValidationError:
         raise
     except (UnidentifiedImageError, Image.DecompressionBombError, OSError, SyntaxError, ValueError) as error:
         raise ValidationError(INVALID_IMAGE, code="invalid_image") from error
 
-    extension, content_type, options = IMAGE_FORMATS[image_format]
+    clean.thumbnail(MAX_SIZE, Image.Resampling.LANCZOS)  # Chỉ thu nhỏ, giữ tỷ lệ, không phóng to.
     output = BytesIO()
-    clean.save(output, format=image_format, **options)
-    return SimpleUploadedFile(f"{uuid4().hex}{extension}", output.getvalue(), content_type)
+    clean.save(output, format="WEBP", quality=WEBP_QUALITY)
+    return SimpleUploadedFile(f"{uuid4().hex}.webp", output.getvalue(), "image/webp")
 
 
-def _pixels_only(image, image_format):
+def _pixels_only(image):
     # Xoay theo EXIF trước, vì sau đó thông tin hướng ảnh sẽ bị xóa.
     upright = ImageOps.exif_transpose(image)
-    keep_alpha = image_format != "JPEG" and upright.has_transparency_data
-    clean = upright.convert("RGBA" if keep_alpha else "RGB")
+    clean = upright.convert("RGBA" if upright.has_transparency_data else "RGB")
     # Pillow có thể tự ghi lại comment, ICC, EXIF từ `info` khi lưu.
     clean.info = {}
     return clean

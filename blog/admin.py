@@ -1,11 +1,12 @@
 from django.contrib import admin
 from blog import models as blog_models
+from plugin.image_upload import SafeImageAdminMixin
 
 class CategoryAdmin(admin.ModelAdmin):
     list_display = ['name', 'slug']
     search_fields = ['name']
 
-class BlogAdmin(admin.ModelAdmin):
+class BlogAdmin(SafeImageAdminMixin, admin.ModelAdmin):
     list_display = ['title', 'author', 'category', 'status', 'is_featured', 'views', 'date']
     search_fields = ['title', 'author__username', 'category__name']
     list_filter = ['status', 'is_featured', 'category', 'date']

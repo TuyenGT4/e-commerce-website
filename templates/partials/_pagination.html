@@ -1,0 +1,16 @@
+{# Cần `page` là một trang của Paginator. #}
+{% if page.has_other_pages %}
+<ul class="pagination flex-wrap mt-4">
+    <li class="page-item {% if not page.has_previous %}disabled{% endif %}">
+        <a class="page-link" {% if page.has_previous %}href="?page={{ page.previous_page_number }}"{% endif %}>Previous</a>
+    </li>
+    {% for num in page.paginator.page_range %}
+    <li class="page-item {% if page.number == num %}active{% endif %}">
+        <a class="page-link" href="?page={{ num }}">{{ num }}</a>
+    </li>
+    {% endfor %}
+    <li class="page-item {% if not page.has_next %}disabled{% endif %}">
+        <a class="page-link" {% if page.has_next %}href="?page={{ page.next_page_number }}"{% endif %}>Next</a>
+    </li>
+</ul>
+{% endif %}

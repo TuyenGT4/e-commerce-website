@@ -22,6 +22,9 @@ dependencies = [
     "pillow", # bắt buộc cho ImageField
     "nh3>=0.3.8", # lọc HTML mô tả sản phẩm
     "django-axes>=8.3.1", # khóa đăng nhập khi dò mật khẩu
+    "celery>=5.7.0",
+    "redis>=8.2.1,<9", # celery chưa hỗ trợ redis 9
+    "django-redis>=6.0.0",
 ]
 
 [dependency-groups]

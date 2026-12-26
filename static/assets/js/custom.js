@@ -262,9 +262,6 @@ $(function () {
         grid: true,
     });
 
-    // Tooltip
-    $('[data-toggle="tooltip"]').tooltip();
-
     // Bottom To Top Scroll Script
     $(window).on("scroll", function () {
         var height = $(window).scrollTop();

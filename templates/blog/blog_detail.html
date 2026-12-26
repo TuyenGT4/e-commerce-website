@@ -3,7 +3,7 @@
 <main class="container">
   <div class="p-4 p-md-5 mb-4 rounded text-body-emphasis bg-body-secondary">
     <div class="d-flex flex-column justify-content-center align-items-center">
-        <img src="{{blog.image.url}}" style="width: 100%; height: 400px; object-fit: cover; border-radius: 10px;" class="mb-5" alt="">
+        {% if blog.image %}<img src="{{blog.image.url}}" style="width: 100%; height: 400px; object-fit: cover; border-radius: 10px;" class="mb-5" alt="">{% endif %}
         <h1 class="display-4 fw-bold text-center">{{blog.title}}</h1>
     </div>
   </div>

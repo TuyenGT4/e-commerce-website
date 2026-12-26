@@ -1,11 +1,13 @@
 import json
 import logging
 import os
+import re
 import subprocess
 import sys
+from unittest.mock import patch
 
 from django.conf import settings
-from django.test import SimpleTestCase, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from ecom_web.logging_filters import RedactSensitiveFilter
@@ -125,3 +127,74 @@ class AdminImportExportTests(TestCase):
             with self.subTest(action=action):
                 response = self.client.get(reverse(f"admin:customer_address_{action}"))
                 self.assertEqual(response.status_code, 200)
+
+
+class RedisSettingsTests(SimpleTestCase):
+    expression = (
+        "[s.CACHES['default']['BACKEND'], s.CELERY_BROKER_URL, s.CELERY_RESULT_BACKEND, s.CELERY_TASK_ALWAYS_EAGER]"
+    )
+
+    def load(self, module, **env):
+        result = load_settings(f"ecom_web.settings.{module}", self.expression, **env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def test_redis_is_used_for_cache_and_queue(self):
+        redis = "django_redis.cache.RedisCache"
+        self.assertEqual(self.load("prod", REDIS_URL="redis://r:6379/0"), [redis, "redis://r:6379/0", None, False])
+        self.assertEqual(
+            self.load("prod", REDIS_URL="redis://r/0", CELERY_BROKER_URL="redis://r/1", CELERY_RESULT_BACKEND="redis://r/2"),
+            [redis, "redis://r/1", "redis://r/2", False],
+        )
+
+    def test_without_redis_everything_runs_in_process(self):
+        locmem = "django.core.cache.backends.locmem.LocMemCache"
+        self.assertEqual(self.load("prod", REDIS_URL=""), [locmem, "", None, True])
+        self.assertEqual(self.load("test", REDIS_URL="redis://r/0"), [locmem, "memory://", None, True])
+
+
+class ErrorPageTests(TestCase):
+    def test_unknown_page_uses_404_template(self):
+        response = self.client.get("/no-such-page/")
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTemplateUsed(response, "404.html")
+
+    def test_500_page_needs_no_database(self):
+        client = Client(raise_request_exception=False)
+        with patch("store.views.published_products", side_effect=RuntimeError), self.assertNumQueries(0):
+            response = client.get("/")
+
+        self.assertContains(response, "Something went wrong", status_code=500)
+
+
+class FrontendAssetTests(SimpleTestCase):
+    """Mỗi trang chỉ nạp một bản jQuery và Bootstrap JS. File từ CDN phải ghim phiên bản và có SRI."""
+
+    templates = sorted((settings.BASE_DIR / "templates").rglob("*.html"))
+
+    def test_cdn_assets_are_pinned_and_have_integrity(self):
+        tags = [
+            tag for path in self.templates
+            for tag in re.findall(r"<(?:script|link)[^>]*(?:src|href)=\"https://[^>]*>", path.read_text())
+            # SDK của PayPal thay đổi liên tục nên không ghim được.
+            if "www.paypal.com/sdk" not in tag
+        ]
+
+        self.assertGreater(len(tags), 5)
+        for tag in tags:
+            with self.subTest(tag[:90]):
+                self.assertRegex(tag, r"[@/]\d+\.\d+\.\d+/")
+                self.assertIn('integrity="sha384-', tag)
+                self.assertIn('crossorigin="anonymous"', tag)
+
+    def test_libraries_are_loaded_once(self):
+        for name in ("jquery@3.7.1", "sweetalert2@", "bootstrap.bundle"):
+            pages = [path.relative_to(settings.BASE_DIR / "templates").as_posix() for path in self.templates
+                     if name in path.read_text()]
+            with self.subTest(name):
+                self.assertEqual(pages, ["partials/base.html", "vendor/base.html"])
+
+    def test_no_third_party_ip_lookup(self):
+        for path in (settings.BASE_DIR / "static/assets/js").glob("*.js"):
+            self.assertNotIn("ipregistry", path.read_text())

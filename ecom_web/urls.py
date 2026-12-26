@@ -41,7 +41,8 @@ urlpatterns = [
 
 ]
 
-
+handler404 = "django.views.defaults.page_not_found"  # templates/404.html
+handler500 = "django.views.defaults.server_error"  # templates/500.html
 
 # ADMIN_URL rỗng (prod chưa cấu hình) thì không mở trang quản trị.
 admin_path = settings.ADMIN_URL.strip('/')

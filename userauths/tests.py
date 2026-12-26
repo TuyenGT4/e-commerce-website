@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from blog.models import Blog
 from ecom_web.testing import PASSWORD, make_customer, make_order, make_product, make_vendor
@@ -416,6 +417,11 @@ class RateLimitTests(TestCase):
                 self.assertEqual(statuses[2], 429)
                 self.assertNotEqual(self.client.get(url).status_code, 429)
                 self.client.logout()
+
+    def test_cache_outage_does_not_block_the_page(self):
+        with patch("plugin.rate_limit.cache.add", side_effect=RedisConnectionError), \
+                self.assertLogs("plugin.rate_limit", "ERROR"):
+            self.assertEqual(self.client.post(reverse('userauths:sign-in'), {}).status_code, 200)
 
     def test_admin_login_is_limited_per_ip_across_emails(self):
         with self.settings(RATE_LIMITS={**settings.RATE_LIMITS, 'login': (2, 60)}):

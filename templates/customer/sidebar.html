@@ -2,7 +2,7 @@
     <div class="d-block border p-2 rounded">
         <div class="dashboard_author px-2 py-5">
             <div class="dash_auth_thumb circle p-1 border d-inline-flex mx-auto mb-2">
-                <img src="{{request.user.profile.image.url}}" class="img-fluid circle" style="width: 100px; height: 100px; object-fit: cover;" alt="" />
+                <img src="{{request.user.profile.get_image_url}}" class="img-fluid circle" style="width: 100px; height: 100px; object-fit: cover;" alt="" />
             </div>
             <div class="dash_caption">
                 <h4 class="fs-md ft-medium mb-0 lh-1">{{request.user.profile.full_name}}</h4>
