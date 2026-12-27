@@ -29,6 +29,18 @@ Compose tự đặt `DB_*`, `REDIS_URL`, `CELERY_BROKER_URL`, `DB_SSLMODE=disabl
 
 ## 2. Deploy lần đầu
 
+Cách nhanh, một lệnh cho cả lần đầu lẫn các lần sau (build, sao lưu nếu có migration mới, migrate, up):
+
+```bash
+./start.sh
+```
+
+Chưa có `.env` thì script tạo sẵn với khóa ngẫu nhiên rồi dừng để bạn điền phần còn lại. `./start.sh stop` để tắt,
+`./start.sh logs` để xem log. Script không `git pull` và không `docker compose pull`: khi nâng cấp, chạy `git pull` trước.
+Sau lần đầu, tạo tài khoản quản trị bằng lệnh `createsuperuser` ở cuối khối dưới.
+
+Làm từng bước bằng tay:
+
 ```bash
 dc build
 dc up -d db redis
