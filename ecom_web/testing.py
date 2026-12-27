@@ -1,7 +1,9 @@
 """Hàm tạo dữ liệu dùng chung cho các file tests.py."""
 
+import re
 from io import BytesIO
 
+from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import Image
 
@@ -62,3 +64,8 @@ def image_upload(name="photo.png", image_format="PNG", size=(20, 10), **save_opt
     output = BytesIO()
     Image.new("RGB", size, "red").save(output, format=image_format, **save_options)
     return SimpleUploadedFile(name, output.getvalue(), content_type=f"image/{image_format.lower()}")
+
+
+def last_code():
+    """Mã 6 số trong email gửi gần nhất."""
+    return re.search(r"^[0-9]{6}$", mail.outbox[-1].body, re.MULTILINE)[0]

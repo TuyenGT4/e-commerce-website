@@ -45,7 +45,8 @@ class Vendor(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.slug:
-            self.slug = slugify(self.store_name)
+            # Tên shop dài hơn cột slug, PostgreSQL báo lỗi nếu không cắt.
+            self.slug = slugify(self.store_name)[:self._meta.get_field("slug").max_length]
         super(Vendor, self).save(*args, **kwargs) 
 
 

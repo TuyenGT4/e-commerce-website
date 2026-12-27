@@ -36,10 +36,6 @@ def user_or_ip(request):
     return f"user:{request.user.pk}" if request.user.is_authenticated else client_ip(request)
 
 
-def posted_email(request):
-    return request.POST.get("email", "").strip().lower()
-
-
 def axes_username(request, credentials=None):
     """Trang đăng nhập và admin gửi tên trường khác nhau, nên gộp về cùng một email đã chuẩn hóa."""
     source = credentials or request.POST

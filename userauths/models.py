@@ -65,6 +65,36 @@ class Profile(models.Model):
 
     
 
+class EmailCode(models.Model):
+    """
+    Mã 6 số gửi qua email để xác nhận đăng ký hoặc đặt lại mật khẩu.
+
+    Mỗi dòng gắn với một phiên trình duyệt (khóa nằm trong session), nên mã gửi cho yêu cầu của người khác
+    không dùng được ở đây. Chỉ lưu hash của mã.
+    """
+
+    class Purpose(models.TextChoices):
+        SIGN_UP = "sign_up", "Sign up"
+        PASSWORD_RESET = "password_reset", "Password reset"
+
+    purpose = models.CharField(max_length=20, choices=Purpose.choices)
+    email = models.EmailField()
+    # Chỉ có khi đặt lại mật khẩu. Để trống nếu email không thuộc tài khoản nào: khi đó không gửi gì.
+    user = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True)
+    # Thông tin đăng ký chờ xác nhận. Mật khẩu ở đây đã được hash.
+    payload = models.JSONField(default=dict, blank=True)
+    # Trống khi email chưa được gửi đi.
+    code_hash = models.CharField(max_length=64, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    requested_at = models.DateTimeField(default=timezone.now)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    def __str__(self):
+        return f"{self.purpose} #{self.pk}"
+
+
 class ContactMessage(models.Model):
     full_name = models.CharField(max_length=255, null=True, blank=True)
     email = models.EmailField(max_length=255, null=True, blank=True)

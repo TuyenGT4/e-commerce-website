@@ -162,7 +162,7 @@ Làm trên domain thật với HTTPS, khóa **test/sandbox** (`PAYPAL_MODE=sandb
   - Stripe Dashboard cho thấy webhook `checkout.session.completed` trả 200
   - đơn chuyển `Paid`, tồn kho giảm đúng một lần
 - [ ] **PayPal Sandbox**: 1 thanh toán đến khi đơn `Paid`, webhook trả 200
-- [ ] Email đơn hàng và email đặt lại mật khẩu đến được hộp thư (Mailgun hoặc SMTP)
+- [ ] Email đơn hàng, mã xác nhận đăng ký và mã đặt lại mật khẩu đến được hộp thư (Mailgun hoặc SMTP)
 - [ ] Vendor tải ảnh sản phẩm, ảnh hiển thị được từ S3/R2 hoặc `/media/`
 - [ ] Đăng nhập, đăng ký (reCAPTCHA khóa thật), trang quản trị, trình soạn CKEditor
 - [ ] Console trình duyệt không báo lỗi Content-Security-Policy ở trang checkout và vendor

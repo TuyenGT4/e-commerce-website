@@ -1,0 +1,5 @@
+{% if purpose == "sign_up" %}Enter this code to finish creating your FastCart account:{% else %}Enter this code to reset your FastCart password:{% endif %}
+
+{{ code }}
+
+It expires in {{ minutes }} minute{{ minutes|pluralize }}. Never share it with anyone. If you did not request it, you can ignore this email.

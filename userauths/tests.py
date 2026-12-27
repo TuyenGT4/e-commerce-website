@@ -1,4 +1,3 @@
-import re
 from unittest.mock import patch
 from urllib.parse import urlencode
 
@@ -11,7 +10,7 @@ from django.urls import reverse
 from redis.exceptions import ConnectionError as RedisConnectionError
 
 from blog.models import Blog
-from ecom_web.testing import PASSWORD, make_customer, make_order, make_product, make_vendor
+from ecom_web.testing import PASSWORD, last_code, make_customer, make_order, make_product, make_vendor
 from plugin.rate_limit import client_ip
 from userauths.models import User, Profile
 
@@ -64,9 +63,10 @@ class UserRegistrationParetoTestCase(TestCase):
             'g-recaptcha-response': 'PASSED'
         }
 
-        response = self.client.post(self.signup_url, data=form_data)
+        self.client.post(self.signup_url, data=form_data)
+        response = self.client.post(reverse('userauths:sign-up-verify'), {'code': last_code()})
 
-        # Trình duyệt phải được chuyển hướng (302) về trang chủ sau khi đăng ký thành công
+        # Trình duyệt phải được chuyển hướng (302) về trang chủ sau khi nhập đúng mã
         self.assertEqual(response.status_code, 302)
         
         # Kiểm tra Database: Phải có đúng 1 User và 1 Profile được tạo ra
@@ -252,6 +252,10 @@ class NextRedirectTests(TestCase):
                     reverse('userauths:sign-up') + '?' + urlencode({'next': next_url}),
                     signup_data(email=f'new{index}@example.com'),
                 )
+                self.assertRedirects(response, reverse('userauths:sign-up-verify'))
+                response = self.client.post(
+                    reverse('userauths:sign-up-verify') + '?' + urlencode({'next': next_url}), {'code': last_code()}
+                )
                 self.assertRedirects(response, reverse('store:index'))
 
 
@@ -268,6 +272,7 @@ class EmailNormalizationTests(TestCase):
         url = reverse('userauths:sign-up')
 
         self.client.post(url, signup_data(email=' New@Example.COM '))
+        self.client.post(reverse('userauths:sign-up-verify'), {'code': last_code()})
         self.client.logout()
         response = self.client.post(url, signup_data(email='NEW@example.com'))
 
@@ -284,6 +289,7 @@ class EmailNormalizationTests(TestCase):
 
     def test_vendor_signup_creates_vendor_that_can_open_dashboard(self, _captcha):
         self.client.post(reverse('userauths:sign-up'), signup_data(user_type='Vendor'))
+        self.client.post(reverse('userauths:sign-up-verify'), {'code': last_code()})
 
         self.assertEqual(self.client.get(reverse('vendor:dashboard')).status_code, 200)
 
@@ -399,6 +405,7 @@ class RateLimitTests(TestCase):
             'sign_up': (reverse('userauths:sign-up'), False),
             'login': (reverse('userauths:sign-in'), False),
             'password_reset_ip': (reverse('password_reset'), False),
+            'verify_code': (reverse('userauths:sign-up-verify'), False),
             'contact': (reverse('store:contact'), False),
             'create_comment': (reverse('blog:create_comment', args=[blog.slug]), False),
             'order_tracker': (reverse('store:order_tracker_page'), False),
@@ -408,7 +415,7 @@ class RateLimitTests(TestCase):
 
     def test_every_endpoint_returns_429_above_limit(self):
         for scope, (url, needs_login) in self.endpoints.items():
-            limits = {**settings.RATE_LIMITS, scope: (2, 60), 'password_reset_email': (100, 60)}
+            limits = {**settings.RATE_LIMITS, scope: (2, 60)}
             with self.subTest(scope), self.settings(RATE_LIMITS=limits):
                 if needs_login:
                     self.client.force_login(self.user)
@@ -433,18 +440,11 @@ class RateLimitTests(TestCase):
         self.assertEqual(statuses, [200, 200, 429])
 
     def test_password_reset_mails_to_one_address_are_limited_across_ips(self):
-        limit = settings.RATE_LIMITS['password_reset_email'][0]
+        limit = settings.RATE_LIMITS['email_code'][0]
         for i in range(limit + 2):
             self.client.post(reverse('password_reset'), {'email': 'Customer@example.com'}, REMOTE_ADDR=f'10.0.0.{i}')
 
         self.assertEqual(len(mail.outbox), limit)
-
-    def test_password_reset_email_links_to_working_page(self):
-        self.client.post(reverse('password_reset'), {'email': self.user.email})
-
-        path = re.search(r'http://testserver(/password-reset/\S+)', mail.outbox[0].body)[1]
-        self.assertEqual(self.client.get(path, follow=True).status_code, 200)
-        self.assertEqual(self.client.get('/auth/password_reset/').status_code, 404)
 
 
 class ClientIpTests(SimpleTestCase):

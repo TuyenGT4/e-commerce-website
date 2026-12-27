@@ -244,13 +244,23 @@ RATE_LIMITS = {
     "login": (30, 900),
     "sign_up": (10, 3600),
     "password_reset_ip": (10, 3600),
-    "password_reset_email": (3, 3600),
+    # Số email chứa mã gửi tới cùng một địa chỉ, tính cả gửi lại.
+    "email_code": (5, 3600),
+    "verify_code": (30, 900),
     "change_password": (5, 900),
     "coupon_apply": (10, 600),
     "contact": (5, 3600),
     "create_comment": (5, 600),
     "order_tracker": (10, 600),
 }
+
+
+# Mã xác nhận gửi qua email khi đăng ký và quên mật khẩu.
+EMAIL_CODE_TTL_MINUTES = env.int("EMAIL_CODE_TTL_MINUTES", 10)
+if not 1 <= EMAIL_CODE_TTL_MINUTES <= 60:
+    raise ImproperlyConfigured("EMAIL_CODE_TTL_MINUTES phải trong khoảng 1 đến 60.")
+EMAIL_CODE_MAX_ATTEMPTS = 5  # Sai quá số lần này thì phải lấy mã mới.
+EMAIL_CODE_RESEND_SECONDS = 60
 
 
 # Stripe API Keys 

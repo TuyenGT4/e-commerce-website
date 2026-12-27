@@ -52,7 +52,7 @@
                     </div>
 
                     <div class="mt-3">
-                        <a href="{% url 'userauths:sign-up' %}">Don't have an account yet? Create account</a>
+                        <a href="{% url 'userauths:sign-up' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">Don't have an account yet? Create account</a>
                     </div>
                 </form>
             </div>

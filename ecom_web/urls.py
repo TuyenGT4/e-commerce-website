@@ -18,10 +18,9 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from django.contrib.auth import views as auth_views
 
 from plugin.rate_limit import rate_limit
-from userauths.views import password_reset_view
+from userauths import views as auth_views
 
 
 urlpatterns = [
@@ -31,11 +30,10 @@ urlpatterns = [
     path('vendor/', include("vendor.urls")),
     path('blog/', include("blog.urls")),
 
-    path('password-reset/', password_reset_view, name='password_reset'),
-    path('password-reset/done/', auth_views.PasswordResetDoneView.as_view(template_name='userauths/password/password_reset_done.html'), name='password_reset_done'),
-    path('password-reset/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(template_name='userauths/password/password_reset_confirmation.html'), name='password_reset_confirm'),
-    path('password-reset-complete/', auth_views.PasswordResetCompleteView.as_view(template_name='userauths/password/password_reset_complete.html'), name='password_reset_complete'),
-
+    path('password-reset/', auth_views.password_reset_view, name='password_reset'),
+    path('password-reset/verify/', auth_views.password_reset_verify_view, name='password_reset_verify'),
+    path('password-reset/resend/', auth_views.password_reset_resend_view, name='password_reset_resend'),
+    path('password-reset/new-password/', auth_views.password_reset_confirm_view, name='password_reset_confirm'),
 
     path("ckeditor5/", include('django_ckeditor_5.urls')),
 

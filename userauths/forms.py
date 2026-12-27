@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import BaseUserCreationForm, UserChangeForm, UserCreationForm
 from django.contrib.auth.password_validation import validate_password
+from django.core.validators import RegexValidator
 
 from plugin.image_upload import SafeImageField
 from userauths.models import Profile, User
@@ -28,34 +29,44 @@ class UserRegisterForm(UniqueEmailMixin, UserCreationForm):
     full_name = forms.CharField(widget=forms.TextInput(attrs={'class': 'form-control rounded', 'placeholder':'Full Name'}), required=True, max_length=100)
     mobile = forms.CharField(widget=forms.TextInput(attrs={'class': 'form-control rounded', 'placeholder':'Mobile Number'}), required=True, max_length=50)
     email = forms.EmailField(widget=forms.TextInput(attrs={'class': 'form-control rounded' , 'placeholder':'Email Address'}), required=True)
-    password1 = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control rounded' , 'placeholder':'Password'}), validators=[validate_password], required=True)
-    password2 = forms.CharField(widget=forms.PasswordInput(attrs={ 'class': 'form-control rounded' , 'placeholder':'Confirm Password'}), required=True)
+    password1 = forms.CharField(widget=forms.PasswordInput(attrs={'class': 'form-control rounded' , 'placeholder':'Password'}), strip=False, required=True)
+    password2 = forms.CharField(widget=forms.PasswordInput(attrs={ 'class': 'form-control rounded' , 'placeholder':'Confirm Password'}), strip=False, required=True)
     captcha = ReCaptchaField(widget=ReCaptchaV2Checkbox())
-    user_type = forms.ChoiceField(choices=USER_TYPE, widget=forms.Select(attrs={"class": "form-select"}))
+    user_type = forms.ChoiceField(choices=USER_TYPE, initial="Customer", widget=forms.Select(attrs={"class": "form-select"}))
 
     class Meta:
         model = User
         fields = ['full_name', 'mobile', 'email', 'password1', 'password2', 'captcha', 'user_type']
 
-    def clean(self):
-        cleaned_data = super().clean()
-        password = self.data.get("password1")
-        password_confirm = self.data.get("password2")
+    def validate_password_for_user(self, user, password_field_name="password1"):
+        # Mặc định của Django gắn lỗi mật khẩu yếu vào ô xác nhận.
+        super().validate_password_for_user(user, password_field_name)
 
-        if 'password2' in self._errors:
-            del self._errors['password2']
-
-        if password and password_confirm and password != password_confirm:
-            self.add_error('password2', "The confirmed password does not match.")
-        return cleaned_data
 
 class LoginForm(forms.Form):
     email = forms.EmailField(widget=forms.TextInput(attrs={'class': 'form-control rounded' , 'name': "email", 'placeholder':'Email Address'}), required=True)
-    password = forms.CharField(widget=forms.PasswordInput(attrs={'class':'form-control rounded' , 'name': "password", 'placeholder':'Password'}), required=True)
+    password = forms.CharField(widget=forms.PasswordInput(attrs={'class':'form-control rounded' , 'name': "password", 'placeholder':'Password'}), strip=False, required=True)
     captcha = ReCaptchaField(widget=ReCaptchaV2Checkbox())
 
     def clean_email(self):
         return User.objects.normalize_email(self.cleaned_data['email'])
+
+
+class EmailCodeForm(forms.Form):
+    code = forms.CharField(
+        max_length=20,
+        validators=[RegexValidator(r"^[0-9]{6}\Z", "Enter the 6-digit code from the email.")],
+        widget=forms.TextInput(attrs={
+            "class": "form-control form-control-lg rounded text-center", "placeholder": "123456",
+            "inputmode": "numeric", "autocomplete": "one-time-code", "autofocus": True,
+        }),
+    )
+
+    def __init__(self, data=None, *args, **kwargs):
+        # Người dùng hay dán mã kèm dấu cách. Phải bỏ trước khi validator chạy.
+        if data is not None:
+            data = {**data.dict(), "code": "".join(data.get("code", "").split())}
+        super().__init__(data, *args, **kwargs)
 
 
 class AdminUserCreationForm(UniqueEmailMixin, BaseUserCreationForm):

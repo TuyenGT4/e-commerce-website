@@ -1,0 +1,49 @@
+{% extends 'partials/base.html' %} {% load static %} {% block content %}
+<div class="gray py-3">
+    <div class="container">
+        <div class="row">
+            <div class="colxl-12 col-lg-12 col-md-12">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb">
+                        <li class="breadcrumb-item"><a href="{% url 'store:index' %}">Home</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Enter Code</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<section class="middle" style="margin-bottom: 400px;">
+    <div class="container">
+        <div class="row align-items-start justify-content-center">
+            <div class="col-xl-6 col-lg-6 col-md-12 col-sm-12">
+                <h1 class="fw-bold mb-2">Check Your Email <i class="fas fa-envelope text-primary ms-2"></i></h1>
+                <p class="mb-3">
+                    {% if is_sign_up %}We sent a 6-digit code to <strong>{{ email }}</strong>. Enter it to finish creating your account.
+                    {% else %}If an account exists for <strong>{{ email }}</strong>, we sent it a 6-digit code.{% endif %}
+                    The code expires after {{ minutes }} minute{{ minutes|pluralize }}.
+                </p>
+
+                <form class="border p-3 rounded" method="POST">
+                    {% csrf_token %}
+                    <div class="form-group mb-4">
+                        <label for="{{ form.code.id_for_label }}">Code *</label>
+                        {{ form.code }}
+                    </div>
+                    <button type="submit" class="btn btn-md full-width bg-primary rounded text-light fs-md ft-medium">Confirm</button>
+                </form>
+
+                <div class="d-flex align-items-center justify-content-between mt-3">
+                    <form method="POST" action="{{ resend_url }}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-link p-0">Send a new code</button>
+                    </form>
+                    <a href="{{ restart_url }}">Use a different email</a>
+                </div>
+                <p class="text-muted small mt-3">No email? Check your spam folder.</p>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock content %}
