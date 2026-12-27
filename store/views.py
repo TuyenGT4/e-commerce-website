@@ -25,6 +25,7 @@ from store.services import cart as cart_service
 from store.services import orders as order_service
 from store.services import payments as payment_service
 from store.services import pricing as pricing_service
+from store.services import reviews as review_service
 from store.services.errors import GatewayError, PaymentError, ServiceError
 
 logger = logging.getLogger(__name__)
@@ -120,7 +121,10 @@ def category(request, id):
     return render(request, "store/category.html", context)
 
 def product_detail(request, slug):
-    product = get_object_or_404(published_products(), slug=slug)
+    return render_product_detail(request, get_object_or_404(published_products(), slug=slug))
+
+def render_product_detail(request, product, review_form=None):
+    """`review_form` là form vừa gửi bị lỗi, để khách không mất nội dung đã gõ."""
     product_stock_range = range(1, (product.stock or 0) + 1)
 
     related_products = published_products().filter(category=product.category).exclude(id=product.id)
@@ -129,8 +133,60 @@ def product_detail(request, slug):
         "product": product,
         "product_stock_range": product_stock_range,
         "related_products": related_products,
+        **review_context(request.user, product),
     }
-    return render(request, "store/product_detail.html", context)
+    if review_form is None:
+        return render(request, "store/product_detail.html", context)
+    return render(request, "store/product_detail.html", {**context, "review_form": review_form}, status=400)
+
+def review_context(user, product):
+    own_review = None
+    if user.is_authenticated:
+        own_review = store_models.Review.objects.filter(user=user, product=product).first()
+    return {
+        "reviews": review_service.public_reviews(product),
+        "own_review": own_review,
+        "review_block_reason": "" if own_review else review_service.review_block_reason(user, product),
+        "review_form": store_forms.ReviewForm(instance=own_review),
+        "review_ratings": store_models.RATING,
+    }
+
+def redirect_to_reviews(product):
+    return redirect(reverse("store:product_detail", args=[product.slug]) + "#reviews")
+
+@require_POST
+@login_required
+@rate_limit("review", identify=user_or_ip)
+def create_review(request, slug):
+    product = get_object_or_404(published_products(), slug=slug)
+    form = store_forms.ReviewForm(request.POST)
+    if not form.is_valid():
+        return render_product_detail(request, product, form)
+
+    try:
+        review_service.create_review(
+            request.user, product, rating=form.cleaned_data["rating"], text=form.cleaned_data["review"]
+        )
+    except ServiceError as error:
+        messages.warning(request, str(error))
+    else:
+        messages.success(request, "Thank you for your review")
+    return redirect_to_reviews(product)
+
+@require_POST
+@login_required
+@rate_limit("review", identify=user_or_ip)
+def update_review(request, slug):
+    product = get_object_or_404(published_products(), slug=slug)
+    review = get_object_or_404(store_models.Review, user=request.user, product=product)
+    form = store_forms.ReviewForm(request.POST, instance=review)
+    if not form.is_valid():
+        return render_product_detail(request, product, form)
+
+    # Chỉ ghi hai cột này, để không đè lên reply của vendor hay active do admin vừa đổi.
+    review.save(update_fields=["rating", "review"])
+    messages.success(request, "Your review has been updated")
+    return redirect_to_reviews(product)
 
 def cart_response(message, cart_id, item=None):
     summary = cart_service.cart_summary(cart_id)

@@ -23,6 +23,7 @@ TYPE = (
     ("New Order", "New Order"),
     ("Item Shipped", "Item Shipped"),
     ("Item Delivered", "Item Delivered"),
+    ("New Review", "New Review"),
 )
 
 

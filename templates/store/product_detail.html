@@ -158,42 +158,7 @@
                     <div class="tab-pane fade" id="reviews" role="tabpanel" aria-labelledby="reviews-tab">
                         <div class="reviews_info">
                             
-                            {% for r in product.active_reviews %}
-                                <div class="single_rev d-flex align-items-start br-bottom py-3 bg-light rounded p-3 mb-3">
-                                    <div class="single_rev_caption d-flex align-items-start pl-3">
-                                        <div class="single_capt_left">
-                                            <h5 class="mb-0 fs-md ft-medium lh-1">{{r.user.username|title}}</h5>
-                                            <span class="small">{{r.date|date:"d M, Y"}}.</span>
-                                            <p>{{r.review}}</p>
-                                        </div>
-                                        <div class="single_capt_right">
-                                            <div class="star-rating align-items-center d-flex justify-content-left mb-1 p-0">
-                                                {% if r.rating > 0 and r.rating < 2 %}
-                                                    <i class="fas fa-star text-warning"></i>
-                                                {% elif r.rating > 1 and r.rating < 3 %}
-                                                    <i class="fas fa-star text-warning"></i>
-                                                    <i class="fas fa-star text-warning"></i>
-                                                {% elif r.rating > 2 and r.rating < 4 %}
-                                                    <i class="fas fa-star text-warning"></i>
-                                                    <i class="fas fa-star text-warning"></i>
-                                                    <i class="fas fa-star text-warning"></i>
-                                                {% elif r.rating > 3 and r.rating < 5 %}
-                                                    <i class="fas fa-star text-warning"></i>
-                                                    <i class="fas fa-star text-warning"></i>
-                                                    <i class="fas fa-star text-warning"></i>
-                                                    <i class="fas fa-star text-warning"></i>
-                                                {% elif r.rating > 4 %}
-                                                    <i class="fas fa-star text-warning"></i>
-                                                    <i class="fas fa-star text-warning"></i>
-                                                    <i class="fas fa-star text-warning"></i>
-                                                    <i class="fas fa-star text-warning"></i>
-                                                    <i class="fas fa-star text-warning"></i>
-                                                {% endif %}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            {% endfor %}
+                            {% include 'store/_product_reviews.html' %}
                                 
                         </div>
                     </div>
@@ -248,5 +213,16 @@
         </div>
     </section>
 {% endif %}
+
+<script>
+    // Tab Reviews ẩn mặc định. Mở sẵn khi link có #reviews hoặc form vừa gửi bị lỗi.
+    // Không gắn trong $(document).ready: jQuery gọi nó trễ, có thể sau khi sự kiện load đã qua.
+    window.addEventListener("load", () => {
+        if (window.location.hash !== "#reviews" && !document.querySelector("#reviews .review-errors")) return;
+        bootstrap.Tab.getOrCreateInstance(document.getElementById("reviews-tab")).show();
+        // Chờ thư viện ảnh dựng xong, vì nó đổi chiều cao phần phía trên.
+        setTimeout(() => document.getElementById("myTab").scrollIntoView({ behavior: "instant" }));
+    });
+</script>
 
 {% endblock content %}

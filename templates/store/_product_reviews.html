@@ -1,0 +1,73 @@
+{# Cần product, reviews, own_review, review_form, review_block_reason, review_ratings. #}
+<style>
+    #myTab { scroll-margin-top: 140px; } /* Chừa chỗ cho header dính ở đầu trang. */
+    .star-picker label { cursor: pointer; font-size: 1.75rem; line-height: 1; color: #ffc107; }
+    /* Các sao đứng sau sao đang chọn thì chuyển xám. Chưa chọn thì tất cả đều xám. */
+    .star-picker label:has(input:checked) ~ label,
+    .star-picker:not(:has(input:checked)) label { color: #ced4da; }
+    .star-picker label:has(input:focus-visible) { outline: 2px solid currentColor; }
+    .review-text { white-space: pre-line; overflow-wrap: anywhere; }
+</style>
+
+{% if review_block_reason %}
+    <p class="bg-light rounded p-3 mb-3">
+        {{ review_block_reason }}.
+        {% if not user.is_authenticated %}<a href="{% url 'userauths:sign-in' %}?next={{ request.path|urlencode }}">Sign in</a>{% endif %}
+    </p>
+{% else %}
+    <div class="border rounded p-3 mb-4">
+        <h5 class="ft-medium">
+            {% if own_review %}Your review{% else %}Write a review{% endif %}
+            {% if not own_review %}<span class="badge bg-success ms-2"><i class="fas fa-check-circle me-1"></i>Verified Purchase</span>{% endif %}
+        </h5>
+        {% if own_review %}
+            <div class="star-rating mb-1 p-0">{% include 'partials/_rating_stars.html' with rating=own_review.rating %}</div>
+            <p class="review-text">{{ own_review.review|default:"" }}</p>
+            {% if not own_review.active %}<p class="small text-danger">This review is hidden by a moderator and is not visible to others.</p>{% endif %}
+        {% endif %}
+
+        <details {% if not own_review or review_form.errors %}open{% endif %}>
+            <summary class="mb-2">{% if own_review %}Edit your review{% else %}Your rating and comment{% endif %}</summary>
+            <form method="post" action="{% if own_review %}{% url 'store:update_review' product.slug %}{% else %}{% url 'store:create_review' product.slug %}{% endif %}">
+                {% csrf_token %}
+                {% if review_form.errors %}
+                    <div class="review-errors text-danger" role="alert">{{ review_form.rating.errors }}{{ review_form.review.errors }}</div>
+                {% endif %}
+                <fieldset class="star-picker mb-2">
+                    <legend class="fs-sm">Rating</legend>
+                    {% for value, label in review_ratings %}
+                        <label title="{{ label }}"><input class="visually-hidden" type="radio" name="rating" value="{{ value }}" aria-label="{{ value }} out of 5" required {% if review_form.rating.value|stringformat:"s" == value|stringformat:"s" %}checked{% endif %} />★</label>
+                    {% endfor %}
+                </fieldset>
+                <label class="fs-sm" for="id_review">Comment</label>
+                <textarea class="form-control rounded mb-3" id="id_review" name="review" rows="4" required minlength="{{ review_form.fields.review.min_length }}" maxlength="{{ review_form.fields.review.max_length }}">{{ review_form.review.value|default_if_none:"" }}</textarea>
+                <button type="submit" class="btn btn-sm bg-primary text-white rounded">{% if own_review %}Update review{% else %}Submit review{% endif %}</button>
+            </form>
+        </details>
+    </div>
+{% endif %}
+
+{% for r in reviews %}
+    <div class="single_rev br-bottom bg-light rounded p-3 mb-3">
+        <div class="d-flex align-items-start gap-3">
+            {% if r.user.profile %}<img src="{{ r.user.profile.get_image_url }}" alt="" width="40" height="40" class="rounded-circle" style="object-fit: cover;" />{% endif %}
+            <div class="flex-grow-1">
+                <h5 class="mb-0 fs-md ft-medium lh-1">
+                    {% if r.user %}{{ r.user.username|title }}{% else %}Deleted user{% endif %}
+                    {% if r.is_verified %}<span class="badge bg-success ms-2"><i class="fas fa-check-circle me-1"></i>Verified Purchase</span>{% endif %}
+                </h5>
+                <span class="small">{{ r.date|date:"d M, Y" }}.</span>
+                <div class="star-rating mb-1 p-0">{% include 'partials/_rating_stars.html' with rating=r.rating %}</div>
+                <p class="review-text mb-0">{{ r.review|default:"" }}</p>
+                {% if r.reply %}
+                    <div class="border-start border-3 ps-3 mt-3">
+                        <span class="fw-bold small">Seller reply</span>
+                        <p class="review-text mb-0">{{ r.reply }}</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+{% empty %}
+    <p>No reviews yet.</p>
+{% endfor %}

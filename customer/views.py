@@ -9,6 +9,7 @@ from plugin.form_errors import add_form_errors
 from plugin.paginate_queryset import paginate_queryset
 from plugin.rate_limit import rate_limit, user_or_ip
 from store import models as store_models
+from store.services.reviews import add_review_state
 from customer import forms as customer_forms
 from customer import models as customer_models
 from userauths.forms import ProfileForm
@@ -53,6 +54,7 @@ def orders(request):
 @login_required
 def order_detail(request, order_id):
     order = get_object_or_404(get_customer_orders(request.user), order_id=order_id)
+    add_review_state(request.user, order.order_items())
 
     context = {
         "order": order,
@@ -64,6 +66,7 @@ def order_detail(request, order_id):
 def order_item_detail(request, order_id, item_id):
     order = get_object_or_404(store_models.Order, customer=request.user, order_id=order_id)
     item = get_object_or_404(store_models.OrderItem, order=order, item_id=item_id)
+    add_review_state(request.user, [item])
     
     context = {
         "order": order,

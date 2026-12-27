@@ -3,6 +3,7 @@ from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 
 from store.models import Order
+from vendor.models import Notifications as VendorNotification
 
 SUMMED_FIELDS = ("sub_total", "saved", "shipping", "tax")
 
@@ -35,6 +36,13 @@ def send_vendor_order_email(order_pk, vendor_id):
         f"New FastCart order #{order.order_id}", "vendor/vendor_new_order", items[0].vendor.email,
         {"order": order, "vendor": items[0].vendor, "items": items, "totals": totals},
     )
+
+
+def notify_vendor_of_review(review, item):
+    """`item` là món đã mua. Trang thông báo của vendor lấy tên sản phẩm từ đó."""
+    vendor_id = review.product.vendor_id
+    if vendor_id is not None:
+        VendorNotification.objects.create(type="New Review", user_id=vendor_id, order=item)
 
 
 def _send(subject, template, recipient, context):

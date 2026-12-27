@@ -252,6 +252,7 @@ RATE_LIMITS = {
     "contact": (5, 3600),
     "create_comment": (5, 600),
     "order_tracker": (10, 600),
+    "review": (10, 600),
 }
 
 
@@ -292,6 +293,9 @@ if not 30 <= ORDER_PAYMENT_TIMEOUT_MINUTES <= 1438:
 MAX_UNPAID_ORDERS_PER_USER = env.int('MAX_UNPAID_ORDERS_PER_USER', 3)
 if MAX_UNPAID_ORDERS_PER_USER < 1:
     raise ImproperlyConfigured("MAX_UNPAID_ORDERS_PER_USER phải từ 1 trở lên.")
+
+# True: chỉ đánh giá được khi đơn hoặc món hàng đã ở trạng thái "Fulfilled". False: trả tiền xong là đánh giá được.
+REVIEW_REQUIRE_DELIVERED = env.bool("REVIEW_REQUIRE_DELIVERED", True)
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 

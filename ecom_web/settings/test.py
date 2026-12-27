@@ -59,6 +59,7 @@ SECURE_SSL_REDIRECT = False
 AXES_ENABLED = False
 RATE_LIMIT_ENABLED = False
 TRUSTED_PROXY_COUNT = 0
+REVIEW_REQUIRE_DELIVERED = True
 
 # Ghi đè khóa thật nếu máy dev có .env, để test không bao giờ gọi dịch vụ thật.
 STRIPE_PUBLIC_KEY = "pk_test_dummy"

@@ -16,6 +16,10 @@ class CouponError(ServiceError):
     pass
 
 
+class ReviewError(ServiceError):
+    pass
+
+
 class PaymentError(ServiceError):
     """Giao dịch không khớp với đơn, hoặc đơn không ở trạng thái thanh toán được."""
 

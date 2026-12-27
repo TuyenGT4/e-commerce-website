@@ -3,8 +3,12 @@ import re
 from django import forms
 
 from customer.models import Address
+from store.models import Review
 from userauths.models import ContactMessage
 
+
+REVIEW_MIN_LENGTH = 10
+REVIEW_MAX_LENGTH = 2000
 
 MAX_ID = 2_147_483_647  # Giới hạn của cột integer trong PostgreSQL
 
@@ -68,6 +72,27 @@ class ContactForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["full_name"].required = True
         self.fields["message"].required = True
+
+
+class ReviewTextField(forms.CharField):
+    def to_python(self, value):
+        """
+        Gộp khoảng trắng thừa trước khi kiểm tra độ dài.
+
+        Trình duyệt gửi xuống dòng là \\r\\n nhưng maxlength chỉ đếm là một ký tự.
+        """
+        text = super().to_python(value).replace("\r\n", "\n")
+        text = re.sub(r"[^\S\n]+", " ", text)
+        return re.sub(r"\n{3,}", "\n\n", text)
+
+
+class ReviewForm(forms.ModelForm):
+    rating = forms.IntegerField(min_value=1, max_value=5, error_messages={"required": "Please choose a rating"})
+    review = ReviewTextField(min_length=REVIEW_MIN_LENGTH, max_length=REVIEW_MAX_LENGTH)
+
+    class Meta:
+        model = Review
+        fields = ["rating", "review"]
 
 
 def contact_matches_order(contact, order):
