@@ -1,0 +1,6 @@
+{# Cần `rating`. Chưa có review thì vẫn hiện 1 sao. #}
+<i class="fas fa-star text-warning"></i>
+{% if rating >= 2 %}<i class="fas fa-star text-warning"></i>{% endif %}
+{% if rating >= 3 %}<i class="fas fa-star text-warning"></i>{% endif %}
+{% if rating >= 4 %}<i class="fas fa-star text-warning"></i>{% endif %}
+{% if rating >= 5 %}<i class="fas fa-star text-warning"></i>{% endif %}

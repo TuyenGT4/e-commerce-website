@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: fastcart
+          POSTGRES_USER: fastcart
+          POSTGRES_PASSWORD: ci-only-password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U fastcart" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.13"
+          enable-cache: true
+
+      - run: uv sync --locked --all-groups
+
+      - name: Ruff
+        run: uv run ruff check .
+
+      - name: Bandit
+        run: uv run bandit -r blog customer ecom_web plugin store userauths vendor -ll
+
+      # CVE-2026-137940: pillow 13.0.0, lỗi trong ImageMath. Bản vá 13.1.0 chưa có trên PyPI và dự án
+      # không gọi ImageMath. Gỡ cờ này khi nâng lên pillow>=13.1.0.
+      - name: pip-audit
+        run: uv run pip-audit --ignore-vuln CVE-2026-137940
+
+      - name: Kiểm tra thiếu migration
+        run: uv run python manage.py makemigrations --check --dry-run --settings=ecom_web.settings.test
+
+      - name: Test trên PostgreSQL 17 và Redis 7
+        env:
+          TEST_DB_HOST: localhost
+          TEST_DB_PASSWORD: ci-only-password
+          TEST_REDIS_URL: redis://localhost:6379/9
+        run: uv run pytest -W default --cov=.
+
+      - name: Django deploy check và collectstatic
+        env:
+          DJANGO_SETTINGS_MODULE: ecom_web.settings.prod
+          SECRET_KEY: ci-only-placeholder-secret-key-0123456789-abcdefghijklmnopqrstuvwxyz
+          ALLOWED_HOSTS: example.com
+          CSRF_TRUSTED_ORIGINS: https://example.com
+          ADMIN_URL: ci-admin/
+          TRUSTED_PROXY_COUNT: "1"
+        run: |
+          uv run python manage.py check --deploy
+          uv run python manage.py collectstatic --noinput
+
+      - name: Build Docker image
+        run: docker build -t ecom-web:ci .
+
+      # Image không có dependency dev. Bước này bắt được gói bị thiếu chỉ lộ ra ở production.
+      - name: Kiểm tra import trong image
+        run: >-
+          docker run --rm -e SECRET_KEY=ci-only-placeholder ecom-web:ci python -W ignore -c
+          "import django; django.setup(); import kombu.transport.redis, celery.apps.worker, celery.apps.beat,
+          gunicorn.app.wsgiapp, sentry_sdk.integrations.django, sentry_sdk.integrations.celery,
+          ecom_web.wsgi, ecom_web.urls, store.tasks"

@@ -27,7 +27,7 @@
                     <a href="{% url 'vendor:profile' %}" class="{% if '/vendor/profile/' in request.path %} active {% endif %}"><i class="fas fa-user me-2"></i>Profile</a>
                 </li>
                 <li>
-                    <a href="{% url 'userauths:sign-out' %}"><i class="fas fa-power-off me-2"></i>Logout</a>
+                    <form action="{% url 'userauths:sign-out' %}" method="post" class="w-100">{% csrf_token %}<button type="submit" class="d-flex align-items-center w-100 border-0 bg-transparent" style="font-size: 15px; font-weight: 500; padding: 1.2rem 1rem; color: #151515;"><i class="fas fa-power-off me-2"></i>Logout</button></form>
                 </li>
             </ul>
         </div>

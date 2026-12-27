@@ -32,15 +32,15 @@
                 <div class="order-data">
                     <div class="ord_list_wrap border mb-4 mfliud">
                         <div class="ord_list_body text-left">
-                            {% for item in order.order_items.all %}
+                            {% for item in order.order_items %}
                                 <div class="row align-items-center justify-content-center m-0 py-4 br-bottom">
                                     <div class="col-xl-6 col-lg-5 col-md-5 col-12">
                                         <div class="cart_single d-flex align-items-start mfliud-bot gap-3">
                                             <div class="cart_selected_single_thumb">
-                                                <a href="{% url 'store:product_detail' item.product.slug %}"><img src="{{item.product.image.url}}" width="75" class="img-fluid rounded" alt="" /></a>
+                                                <a href="{% url 'store:product_detail' item.product.slug %}"><img src="{{item.product.get_image_url}}" width="75" class="img-fluid rounded" alt="" /></a>
                                             </div>
                                             <div class="cart_single_caption pl-3">
-                                                <h4 class="product_title fs-sm ft-medium mb-1 lh-1"> <a href="{% url 'store:product_detail' item.product.slug %}">{{item.product.name}}</a></h4>
+                                                <h4 class="product_title fs-sm ft-medium mb-1 lh-1"> <a href="{% url 'store:product_detail' item.product.slug %}">{{item.product_title}}</a></h4>
                                                 <p class="mb-2">
                                                     <span class="text-dark medium">Vendor: {{item.product.vendor.profile.full_name}}</span> <br />
                                                     
@@ -90,18 +90,18 @@
 
                     <h4 class="mt-5 mb-2 fw-bold">Bio Data</h4>
                     <div class="">
-                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Full Name:</span> {{order.address.full_name}}</h5>
-                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Email:</span> {{order.address.email}}</h5>
-                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Mobile:</span> {{order.address.mobile}}</h5>
+                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Full Name:</span> {{order.full_name}}</h5>
+                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Email:</span> {{order.email}}</h5>
+                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Mobile:</span> {{order.mobile}}</h5>
                     </div>
 
                     <h4 class="mt-5 mb-2 fw-bold">Shipping Details</h4>
                     <div class="">
-                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Address:</span> {{order.address.address}}</h5>
-                        <h5 class="mb-2 fs-sm"><span class="fw-bold">City:</span> {{order.address.city}}</h5>
-                        <h5 class="mb-2 fs-sm"><span class="fw-bold">State:</span> {{order.address.state}}</h5>
-                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Country:</span> {{order.address.country}}</h5>
-                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Zip:</span> {{order.address.zip_code}}</h5>
+                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Address:</span> {{order.address}}</h5>
+                        <h5 class="mb-2 fs-sm"><span class="fw-bold">City:</span> {{order.town_city}}</h5>
+                        <h5 class="mb-2 fs-sm"><span class="fw-bold">State:</span> {{order.state}}</h5>
+                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Country:</span> {{order.country}}</h5>
+                        <h5 class="mb-2 fs-sm"><span class="fw-bold">Zip:</span> {{order.zip_code}}</h5>
                     </div>
                 </div>
                 <a href="" class="btn bg-primary rounded btn-sm text-white mt-5">Contact Support <i class="fas fa-phone ms-2"></i></a>

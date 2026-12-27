@@ -7,7 +7,7 @@
                 <nav aria-label="breadcrumb">
                     <ol class="breadcrumb">
                         <li class="breadcrumb-item"><a href="/">Home</a></li>
-                        <li class="breadcrumb-item"><a href="/shop.html">Shop</a></li>
+                        <li class="breadcrumb-item"><a href="{% url 'store:shop' %}">Shop</a></li>
                         <li class="breadcrumb-item active" aria-current="page">Cart</li>
                     </ol>
                 </nav>
@@ -28,6 +28,7 @@
 
         <form action="{% url 'store:create_order' %}" method="POST">
             {% csrf_token %}
+            <input type="hidden" name="idempotency_key" value="{{idempotency_key}}" />
             <div class="row">
                 <div class="col-lg-9">
                     <h4 class="fw-bold p-3">Cart items</h4>
@@ -36,26 +37,28 @@
                             <div class="shadow rounded mb-3 item_div_{{item.id}}">
                                 <div class="row d-flex align-items-center p-3">
                                     <div class="col-lg-4 d-flex gap-3">
-                                        <img src="{{item.product.image.url}}" alt="" style="width: 100px; height: 100px; object-fit: cover" />
+                                        <img src="{{item.product.get_image_url}}" alt="" style="width: 100px; height: 100px; object-fit: cover" />
                                         <div class="p-2">
                                             <h5>{{item.product.name}}</h5>
                                             <p class="mb-0 mt-0">Price: ${{item.price|intcomma}}</p>
                                             <p class="mb-0 mt-0">Vendor: {{item.product.vendor.profile.full_name}}</p>
+                                            {% if item.color %}<p class="mb-0 mt-0">Color: {{item.color}}</p>{% endif %}
+                                            {% if item.size %}<p class="mb-0 mt-0">Size: {{item.size}}</p>{% endif %}
                                         </div>
                                     </div> 
                                     <div class="col-lg-2">
                                         <h4 class="fs-3">${{ item.price|intcomma }}</h4>
                                     </div>
                                     <div class="col-lg-2 d-flex">
-                                        <button type="button" class="btn bg-primary text-white btn-sm update_cart_qty" data-update_type="decrease" data-product_id="{{item.product.id}}" data-item_id="{{item.id}}">-</button>
+                                        <button type="button" class="btn bg-primary text-white btn-sm update_cart_qty" data-update_type="decrease" data-item_id="{{item.id}}">-</button>
                                         <input type="number" readonly class="form-control form-sm item-qty-{{item.id}}" value="{{item.qty}}" name="" id="" />
-                                        <button type="button" class="btn bg-primary text-white btn-sm update_cart_qty" data-update_type="increase" data-product_id="{{item.product.id}}" data-item_id="{{item.id}}">+</button>
+                                        <button type="button" class="btn bg-primary text-white btn-sm update_cart_qty" data-update_type="increase" data-item_id="{{item.id}}">+</button>
                                     </div>
                                     <div class="col-lg-2">
                                         <h4 class="fs-3 mb-0">$<span class="item_sub_total_{{item.id}}">{{item.sub_total|intcomma}}</span></h4>
                                     </div>
                                     <div class="col-lg-2">
-                                        <button type="button" class="btn bg-danger text-white btn-sm rounded delete_cart_item" data-item_id="{{item.id}}" data-product_id="{{item.product.id}}" ><i class="fas fa-trash"></i></button>
+                                        <button type="button" class="btn bg-danger text-white btn-sm rounded delete_cart_item" data-item_id="{{item.id}}" ><i class="fas fa-trash"></i></button>
                                     </div>
                                 </div>
                             </div>
@@ -113,11 +116,11 @@
                             </div>
                             <div class="d-flex justify-content-between align-items-center">
                                 <p class="fw-semibold fs-6">Shipping</p>
-                                <p class="fs-6">$0.00</p>
+                                <p class="fs-6">Calculated at checkout</p>
                             </div>
                             <div class="d-flex justify-content-between align-items-center">
                                 <p class="fw-semibold fs-6">Tax</p>
-                                <p class="fs-6">$0.00</p>
+                                <p class="fs-6">Calculated at checkout</p>
                             </div>
                             <div class="d-flex justify-content-between align-items-center mt-3">
                                 <p class="fw-bold text-dark fs-5">Total</p>

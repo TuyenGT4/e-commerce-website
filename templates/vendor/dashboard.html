@@ -98,18 +98,18 @@
                 <h4 class="mb-0 mb-4 fw-bold mt-5">Analytics</h4>
                 <canvas class="mb-5" id="salesChart"></canvas>
 
-                <h4 class="mb-0 mb-4 fw-bold">Products ({{products.count}})</h4>
+                <h4 class="mb-0 mb-4 fw-bold">Latest Products</h4>
 
                 <div class="row align-items-center">
                     <!-- Single -->
                     
-                    {% for p in products %}
+                    {% for p in products|slice:":10" %}
                         <div class="col-lg-6">
                             <div class="product_grid row">
                                 <div class="col-xl-5 col-lg-5 col-md-6 col-sm-12">
                                     <div class="shop_thumb position-relative">
                                         <a class="card-img-top d-block overflow-hidden" href="{% url 'store:product_detail' p.slug %}">
-                                            <img class="card-img-top" src="{{p.image.url}}" style="width: 100%; height: 250px; object-fit: contain; border-radius: 10px" alt="..." />
+                                            <img class="card-img-top" src="{{p.get_image_url}}" style="width: 100%; height: 250px; object-fit: contain; border-radius: 10px" alt="..." />
                                         </a>
                                     </div>
                                 </div>
@@ -117,39 +117,17 @@
                                     <div class="text-left mfliud">
                                         <h5 class="fs-md mb-2 lh-1 ft-medium"><a href="{% url 'store:product_detail' p.slug %}">{{p.name}}</a></h5>
                                         <div class="star-rating align-items-center d-flex justify-content-left mb-2 p-0">
-                                        {% if not p.average_rating  %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% elif p.average_rating > 0 and p.average_rating < 2 %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% elif p.average_rating > 1 and p.average_rating < 3 %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% elif p.average_rating > 2 and p.average_rating < 4 %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% elif p.average_rating > 3 and p.average_rating < 5 %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% elif p.average_rating > 4 %}
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        <i class="fas fa-star text-warning"></i>
-                                        {% endif %}
+                                        {% include 'partials/_rating_stars.html' with rating=p.avg_rating %}
                                     </div>
                                         <div class="elis_rty mb-1">Price: <span class="ft-bold text-dark fs-sm">${{p.price}}</span></div>
-                                        <div class="elis_rty mb-1">Rating: <span class="ft-bold text-dark fs-sm">{{p.average_rating|floatformat}} Rating</span></div>
-                                        <div class="elis_rty mb-1">Review: <span class="ft-bold text-dark fs-sm">{{p.reviews.all.count}} Reviews</span></div>
-                                        <div class="elis_rty mb-1">Orders: <span class="ft-bold text-dark fs-sm">{{p.vendor_orders.all.count}} Orders</span></div>
+                                        <div class="elis_rty mb-1">Rating: <span class="ft-bold text-dark fs-sm">{{p.avg_rating|floatformat|default:0}} Rating</span></div>
+                                        <div class="elis_rty mb-1">Review: <span class="ft-bold text-dark fs-sm">{{p.review_count}} Reviews</span></div>
+                                        <div class="elis_rty mb-1">Orders: <span class="ft-bold text-dark fs-sm">{{p.order_count}} Orders</span></div>
 
                                         <div class="position-relative text-left mt-4">
                                             <a href="{% url 'store:product_detail' p.slug %}" class="btn bg-info rounded text-white btn-sm borders snackbar-addcart"><i class="fas fa-eye"></i></a>
                                             <a href="{% url 'vendor:update_product' p.id %}" class="btn bg-primary rounded text-white btn-sm borders snackbar-addcart"><i class="fas fa-edit"></i></a>
-                                            <a href="{% url 'vendor:delete_product' p.id %}" class="btn bg-danger rounded text-white btn-sm borders snackbar-addcart"><i class="fas fa-trash"></i></a>
+                                            <form action="{% url 'vendor:delete_product' p.id %}" method="post" class="d-inline">{% csrf_token %}<button type="submit" class="btn bg-danger rounded text-white btn-sm borders snackbar-addcart"><i class="fas fa-trash"></i></button></form>
                                         </div>
                                     </div>
                                 </div>
@@ -165,7 +143,7 @@
     </div>
 </section>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
 
 
 <script>

@@ -16,6 +16,9 @@ class Wishlist(models.Model):
     
     class Meta:
         verbose_name_plural = "Wishlist"
+        constraints = [
+            models.UniqueConstraint(fields=["user", "product"], name="unique_wishlist_user_product"),
+        ]
     
     def __str__(self):
         if self.product.name:
@@ -27,7 +30,7 @@ class Address(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, null=True)
     full_name = models.CharField(max_length=200, null=True, blank=True, default=None)
     mobile = models.CharField(max_length=50, null=True, blank=True, default=None)
-    email = models.CharField(max_length=100, null=True, blank=True, default=None)
+    email = models.EmailField(max_length=100, null=True, blank=True, default=None)
     country = models.CharField(max_length=100, null=True, blank=True, default=None)
     state = models.CharField(max_length=100, null=True, blank=True, default=None)
     city = models.CharField(max_length=100, null=True, blank=True, default=None)
@@ -38,7 +41,7 @@ class Address(models.Model):
         verbose_name_plural = "Customer Address"
     
     def __str__(self):
-        return self.full_name
+        return self.full_name or "Address"
 
 
 

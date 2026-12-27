@@ -1,0 +1,9 @@
+{% extends 'partials/base.html' %} {% block content %}
+<section class="middle" style="margin-bottom: 400px;">
+    <div class="container text-center">
+        <h1 class="fw-bold mb-2">You don't have access to this page</h1>
+        <p class="mb-4">Your account does not have permission to open it.</p>
+        <a href="{% url 'store:index' %}" class="btn bg-primary text-white btn-sm rounded">Back to home</a>
+    </div>
+</section>
+{% endblock content %}

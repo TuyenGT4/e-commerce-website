@@ -1,4 +1,4 @@
-{% extends 'partials/base.html' %} {% load static %} {% load humanize %} {% block content %}
+{% extends 'partials/base.html' %} {% load static %} {% load humanize %} {% load safe_html %} {% block content %}
     <section class="middle">
         <div class="container">
             <div class="row justify-content-center">
@@ -16,14 +16,14 @@
                             <div class="_blog_thumb mb-2">
                                 <a href="{% url 'blog:blog_detail' blog.slug %}" class="d-block">
                                     {% if blog.image %}
-                                        <img src="{{blog.image.url}}" style="width: 100%; height: 200px; border-radius: 5px;" class="img-fluid rounded" alt="" />
+                                        {% if blog.image %}<img src="{{blog.image.url}}" style="width: 100%; height: 200px; border-radius: 5px;" class="img-fluid rounded" alt="" />{% endif %}
                                     {% endif %}
                                 </a>
                             </div>
                             <div class="_blog_caption">
                                 <span class="text-muted mb-3">{{blog.date|date:"d M, Y"}}</span>
                                 <h5 class="bl_title lh-1"><a href="{% url 'blog:blog_detail' blog.slug %}">{{blog.title|truncatechars:50}}</a></h5>
-                                <p>{{blog.content|safe|truncatechars:150}}</p>
+                                <p>{{blog.content|sanitize_html|truncatechars_html:150}}</p>
                                 <a href="{% url 'blog:blog_detail' blog.slug %}" class="btn bg-primary text-white btn-sm rounded fs-sm">Read More <i class="fas fa-eye ms-1"></i></a>
                             </div>
                         </div>
@@ -33,33 +33,7 @@
             </div>
 
             <nav>
-                <ul class="pagination">
-                    {% if blogs.has_previous %}
-                        <li class="page-item">
-                            <a class="page-link" href="?page={{ blogs.previous_page_number }}">Previous</a>
-                        </li>
-                    {% else %}
-                        <li class="page-item disabled">
-                            <span class="page-link">Previous</span>
-                        </li>
-                    {% endif %}
-
-                    {% for num in blogs.paginator.page_range %}
-                        <li class="page-item {% if blogs.number == num %}active{% endif %}">
-                            <a class="page-link" href="?page={{ num }}">{{ num }}</a>
-                        </li>
-                    {% endfor %}
-
-                    {% if blogs.has_next %}
-                        <li class="page-item">
-                            <a class="page-link" href="?page={{ blogs.next_page_number }}">Next</a>
-                        </li>
-                    {% else %}
-                        <li class="page-item disabled">
-                            <span class="page-link">Next</span>
-                        </li>
-                    {% endif %}
-                </ul>
+                {% include 'partials/_pagination.html' with page=blogs %}
             </nav>
         </div>
     </section>

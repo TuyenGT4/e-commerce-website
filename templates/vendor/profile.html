@@ -11,7 +11,7 @@
                 <h4 class="mb-0 mb-4 fw-bold">Profile Settings</h4>
                 <div class="card border-0 shadow mb-4">
                     <div class="card-body">
-                        <img src="{{profile.image.url}}" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover" alt="" />
+                        <img src="{{profile.get_image_url}}" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover" alt="" />
                         <form class="row m-0" action="" method="POST" enctype="multipart/form-data">
                         {% csrf_token %}
                         <div class="col-xl-12 col-lg-12 col-md-12 col-sm-12 mb-4">

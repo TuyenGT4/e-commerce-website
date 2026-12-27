@@ -4,7 +4,7 @@
         <div class="row align-items-start justify-content-between">
             {% include 'vendor/sidebar.html' %}
             <div class="col-12 col-md-12 col-lg-9 col-xl-10">
-                <h4 class="mb-0 mb-4 fw-bold">Orders ({{orders_list.count}})</h4>
+                <h4 class="mb-0 mb-4 fw-bold">Orders ({{orders.paginator.count}})</h4>
 
                 {% for order in orders %}
                     <div class="ord_list_wrap border mb-4 mfliud">
@@ -20,15 +20,15 @@
                         <div class="ord_list_body text-left">
                             <!-- Single Item -->
                             
-                            {% for item in order.order_items.all %}
+                            {% for item in order.vendor_items %}
                                 <div class="row align-items-center justify-content-center m-0 py-4 br-bottom">
                                     <div class="col-xl-6 col-lg-5 col-md-5 col-12">
                                         <div class="cart_single d-flex align-items-start mfliud-bot gap-3">
                                             <div class="cart_selected_single_thumb">
-                                                <a href="{% url 'store:product_detail' item.product.slug %}"><img src="{{item.product.image.url}}" width="75" class="img-fluid rounded" alt="" /></a>
+                                                <a href="{% url 'store:product_detail' item.product.slug %}"><img src="{{item.product.get_image_url}}" width="75" class="img-fluid rounded" alt="" /></a>
                                             </div>
                                             <div class="cart_single_caption pl-3">
-                                                <h4 class="product_title fs-sm ft-medium mb-1 lh-1"> <a href="{% url 'store:product_detail' item.product.slug %}">{{item.product.name}}</a></h4>
+                                                <h4 class="product_title fs-sm ft-medium mb-1 lh-1"> <a href="{% url 'store:product_detail' item.product.slug %}">{{item.product_title}}</a></h4>
                                                 <p class="mb-2">
                                                     <span class="text-dark medium">Vendor: {{item.product.vendor.profile.full_name}}</span> <br />
                                                     
@@ -66,7 +66,7 @@
                                 <div class="olf_flex_inner hide_mob">
                                     <p class="m-0 p-0"><span class="text-muted medium">Paid using {{order.payment_method}}</span></p>
                                 </div>
-                                <div class="float-end"><h5 class="mb-0 fs-sm ft-bold">Total: ${{order.total|floatformat:2|intcomma}}</h5></div>
+                                <div class="float-end"><h5 class="mb-0 fs-sm ft-bold">Your items total: ${{order.vendor_total|floatformat:2|intcomma}}</h5></div>
                             </div>
                         </div>
                     </div>
@@ -79,33 +79,7 @@
             </div>
             
         </div>
-        <ul class="pagination">
-            {% if orders.has_previous %}
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ orders.previous_page_number }}">Previous</a>
-                </li>
-            {% else %}
-                <li class="page-item disabled">
-                    <span class="page-link">Previous</span>
-                </li>
-            {% endif %}
-
-            {% for num in orders.paginator.page_range %}
-                <li class="page-item {% if orders.number == num %}active{% endif %}">
-                    <a class="page-link" href="?page={{ num }}">{{ num }}</a>
-                </li>
-            {% endfor %}
-
-            {% if orders.has_next %}
-                <li class="page-item">
-                    <a class="page-link" href="?page={{ orders.next_page_number }}">Next</a>
-                </li>
-            {% else %}
-                <li class="page-item disabled">
-                    <span class="page-link">Next</span>
-                </li>
-            {% endif %}
-        </ul>
+        {% include 'partials/_pagination.html' with page=orders %}
     </div>
 </section>
 {% endblock content %}

@@ -1,21 +1,30 @@
 from django.http import JsonResponse
 from django.shortcuts import redirect, render, get_object_or_404
 from django.contrib import messages
-from django.db import models
-from django.contrib.auth.decorators import login_required
-from django.contrib.auth.hashers import check_password
+from django.db import models, transaction
+from django.db.models.deletion import ProtectedError
 from django.db.models.functions import TruncMonth
-from django.db.models import Count
+from django.db.models import Count, Prefetch
+from django.views.decorators.http import require_POST
 
 import json
 
+from plugin.form_errors import add_form_errors
 from plugin.paginate_queryset import paginate_queryset
+from plugin.rate_limit import rate_limit, user_or_ip
 from store import models as store_models
+from store.forms import valid_ids
+from store.services.orders import keep_sold_stock
+from userauths.forms import ProfileForm
+from userauths.views import handle_change_password
+from vendor import forms as vendor_forms
 from vendor import models as vendor_models
+from vendor.decorators import vendor_required
 
-def get_monthly_sales():
+def get_monthly_sales(vendor):
     monthly_sales = (
         store_models.OrderItem.objects
+        .filter(vendor=vendor, order__payment_status="Paid")
         .annotate(month=TruncMonth('date'))  # Group by month
         .values('month')  # Select the month field
         .annotate(order_count=Count('id'))  # Count the number of orders per month
@@ -23,15 +32,41 @@ def get_monthly_sales():
     )
     return monthly_sales
 
-@login_required
+def get_vendor_orders(vendor):
+    """Đơn đã trả tiền có hàng của vendor. `vendor_items` chỉ chứa phần hàng của vendor đó."""
+    own_items = store_models.OrderItem.objects.filter(vendor=vendor).select_related("product__vendor__profile")
+    return (
+        store_models.Order.objects
+        .filter(orderitem__vendor=vendor, payment_status="Paid")
+        .distinct()
+        .prefetch_related(Prefetch("orderitem_set", queryset=own_items, to_attr="vendor_items"))
+    )
+
+def get_vendor_products(vendor):
+    products = store_models.Product.objects.filter(vendor=vendor)
+    return products.with_ratings().with_paid_order_count().order_by("-id")
+
+def is_sole_vendor(order, vendor):
+    """Trạng thái cả đơn chỉ được đổi khi mọi món hàng trong đơn đều của vendor này."""
+    return not order.orderitem_set.exclude(vendor=vendor).exists()
+
+def sum_items(items):
+    """Tổng tiền phần hàng của vendor, vì tổng của cả đơn gồm cả hàng của vendor khác."""
+    return {
+        field: sum(getattr(item, field) or 0 for item in items)
+        for field in ("sub_total", "shipping", "tax", "saved", "total")
+    }
+
+@vendor_required
 def dashboard(request):
-    products = store_models.Product.objects.filter(vendor=request.user)
+    products = get_vendor_products(request.user)
     orders = store_models.Order.objects.filter(vendors=request.user, payment_status="Paid")
-    revenue = store_models.OrderItem.objects.filter(vendor=request.user).aggregate(total = models.Sum("total"))['total']
+    paid_items = store_models.OrderItem.objects.filter(vendor=request.user, order__payment_status="Paid")
+    revenue = paid_items.aggregate(total=models.Sum("total"))["total"]
     notis = vendor_models.Notifications.objects.filter(user=request.user, seen=False)
     reviews = store_models.Review.objects.filter(product__vendor=request.user)
     rating = store_models.Review.objects.filter(product__vendor=request.user).aggregate(avg = models.Avg("rating"))['avg']
-    monthly_sales = get_monthly_sales()
+    monthly_sales = get_monthly_sales(request.user)
 
     # Extract months and order counts
     labels = [sale['month'].strftime('%B %Y') for sale in monthly_sales]  # Format the month
@@ -51,44 +86,47 @@ def dashboard(request):
 
     return render(request, "vendor/dashboard.html", context)
 
-@login_required
+@vendor_required
 def products(request):
-    products_list = store_models.Product.objects.filter(vendor=request.user)
+    products_list = get_vendor_products(request.user)
     products = paginate_queryset(request, products_list, 10)
 
     context = {
         "products": products,
-        "products_list": products_list,
     }
     return render(request, "vendor/products.html", context)
 
-@login_required
+@vendor_required
 def orders(request):
-    orders_list = store_models.Order.objects.filter(vendors=request.user, payment_status="Paid")
-    
+    orders_list = get_vendor_orders(request.user)
+
     orders = paginate_queryset(request, orders_list, 10)
+    for order in orders:
+        order.vendor_total = sum_items(order.vendor_items)["total"]
 
     context = {
         "orders": orders,
-        "orders_list": orders_list,
     }
 
     return render(request, "vendor/orders.html", context)
 
-@login_required
+@vendor_required
 def order_detail(request, order_id):
-    order = store_models.Order.objects.get(vendors=request.user, order_id=order_id, payment_status="Paid")
+    order = get_object_or_404(get_vendor_orders(request.user), order_id=order_id)
 
     context = {
         "order": order,
+        "items": order.vendor_items,
+        "summary": sum_items(order.vendor_items),
+        "can_update_order": is_sole_vendor(order, request.user),
     }
 
     return render(request, "vendor/order_detail.html", context)
 
-@login_required
+@vendor_required
 def order_item_detail(request, order_id, item_id):
-    order = store_models.Order.objects.get(vendors=request.user, order_id=order_id, payment_status="Paid")
-    item = store_models.OrderItem.objects.get(item_id=item_id, order=order)
+    order = get_object_or_404(get_vendor_orders(request.user), order_id=order_id)
+    item = get_object_or_404(store_models.OrderItem, order=order, vendor=request.user, item_id=item_id)
     context = {
         "order": order,
         "item": item,
@@ -96,44 +134,41 @@ def order_item_detail(request, order_id, item_id):
     return render(request, "vendor/order_item_detail.html", context)
 
 
-@login_required
+@require_POST
+@vendor_required
 def update_order_status(request, order_id):
-    order = store_models.Order.objects.get(vendors=request.user, order_id=order_id, payment_status="Paid")
-    
-    if request.method == "POST":
-        order_status = request.POST.get("order_status")
-        order.order_status = order_status
-        order.save()
+    order = get_object_or_404(get_vendor_orders(request.user), order_id=order_id)
 
-        messages.success(request, "Order status updated")
+    if not is_sole_vendor(order, request.user):
+        messages.error(request, "This order has items from other vendors. Update the status of your own items instead.")
         return redirect("vendor:order_detail", order.order_id)
 
+    form = vendor_forms.OrderStatusForm(request.POST, instance=order)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Order status updated")
+    else:
+        add_form_errors(request, form)
     return redirect("vendor:order_detail", order.order_id)
 
-@login_required
+@require_POST
+@vendor_required
 def update_order_item_status(request, order_id, item_id):
-    order = store_models.Order.objects.get(vendors=request.user, order_id=order_id, payment_status="Paid")
-    item = store_models.OrderItem.objects.get(item_id=item_id, order=order)
-    
-    if request.method == "POST":
-        
-        order_status = request.POST.get("order_status")
-        shipping_service = request.POST.get("shipping_service")
-        tracking_id = request.POST.get("tracking_id")
-        
-        item.order_status = order_status
-        item.shipping_service = shipping_service
-        item.tracking_id = tracking_id
-        item.save()
+    order = get_object_or_404(get_vendor_orders(request.user), order_id=order_id)
+    item = get_object_or_404(store_models.OrderItem, order=order, vendor=request.user, item_id=item_id)
 
+    form = vendor_forms.OrderItemStatusForm(request.POST, instance=item)
+    if form.is_valid():
+        form.save()
         messages.success(request, "Item status updated")
-        return redirect("vendor:order_item_detail", order.order_id, item.item_id)
+    else:
+        add_form_errors(request, form)
     return redirect("vendor:order_item_detail", order.order_id, item.item_id)
 
 
-@login_required
+@vendor_required
 def coupons(request):
-    coupons_list = store_models.Coupon.objects.filter(vendor=request.user)
+    coupons_list = store_models.Coupon.objects.filter(vendor=request.user).order_by("-id")
     coupons = paginate_queryset(request, coupons_list, 10)
 
     context = {
@@ -142,54 +177,56 @@ def coupons(request):
     }
     return render(request, "vendor/coupons.html", context)
 
-@login_required
+@require_POST
+@vendor_required
 def update_coupon(request, id):
-    coupon = store_models.Coupon.objects.get(vendor=request.user, id=id)
-    
-    if request.method == "POST":
-        code = request.POST.get("coupon_code")
-        coupon.code = code
-        coupon.save()
+    coupon = get_object_or_404(store_models.Coupon, vendor=request.user, id=id)
 
-    messages.success(request, "Coupon updated")
+    form = vendor_forms.CouponUpdateForm(request.POST, instance=coupon)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Coupon updated")
+    else:
+        add_form_errors(request, form)
     return redirect("vendor:coupons")
 
 
-@login_required
+@require_POST
+@vendor_required
 def delete_coupon(request, id):
-    coupon = store_models.Coupon.objects.get(vendor=request.user, id=id)
+    coupon = get_object_or_404(store_models.Coupon, vendor=request.user, id=id)
     coupon.delete()
     messages.success(request, "Coupon deleted")
     return redirect("vendor:coupons")
 
 
-@login_required
+@require_POST
+@vendor_required
 def create_coupon(request):
-    if request.method == "POST":
-        code = request.POST.get("coupon_code")
-        discount = request.POST.get("coupon_discount")
-        store_models.Coupon.objects.create(vendor=request.user, code=code, discount=discount)
-
-    messages.success(request, "Coupon created")
+    form = vendor_forms.CouponForm(request.POST, instance=store_models.Coupon(vendor=request.user))
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Coupon created")
+    else:
+        add_form_errors(request, form)
     return redirect("vendor:coupons")
 
 
-@login_required
+@vendor_required
 def reviews(request):
-    reviews_list = store_models.Review.objects.filter(product__vendor=request.user)
+    reviews_list = store_models.Review.objects.filter(product__vendor=request.user).order_by("-id")
 
-    rating = request.GET.get("rating")
-    date = request.GET.get("date")
+    # Giá trị không hợp lệ bị bỏ khỏi cleaned_data, nên coi như không lọc.
+    filters = vendor_forms.ReviewFilterForm(request.GET)
+    filters.is_valid()
+    rating = filters.cleaned_data.get("rating")
+    date = filters.cleaned_data.get("date")
 
-    print("rating ==========", rating)
-    print("date ==========", date)
-
-    # Apply filtering and ordering to reviews_list
     if rating:
-        reviews_list = reviews_list.filter(rating=rating)  # Apply filter to the reviews_list
+        reviews_list = reviews_list.filter(rating=rating)
 
     if date:
-        reviews_list = reviews_list.order_by(date)  # Ensure this refers to a valid model field
+        reviews_list = reviews_list.order_by(date)
 
     # Paginate after filtering and ordering
     reviews = paginate_queryset(request, reviews_list, 10)
@@ -201,23 +238,24 @@ def reviews(request):
     return render(request, "vendor/reviews.html", context)
 
 
-@login_required
+@require_POST
+@vendor_required
 def update_reply(request, id):
-    review = store_models.Review.objects.get(id=id)
-    
-    if request.method == "POST":
-        reply = request.POST.get("reply")
-        review.reply = reply
-        review.save()
+    review = get_object_or_404(store_models.Review, product__vendor=request.user, id=id)
 
-    messages.success(request, "Reply added")
+    form = vendor_forms.ReviewReplyForm(request.POST, instance=review)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Reply added")
+    else:
+        add_form_errors(request, form)
     return redirect("vendor:reviews")
 
 
 
-@login_required
+@vendor_required
 def notis(request):
-    notis_list = vendor_models.Notifications.objects.filter(user=request.user, seen=False)
+    notis_list = vendor_models.Notifications.objects.filter(user=request.user, seen=False).order_by("-id")
     notis = paginate_queryset(request, notis_list, 10)
 
     context = {
@@ -226,34 +264,27 @@ def notis(request):
     }
     return render(request, "vendor/notis.html", context)
 
-@login_required
+@require_POST
+@vendor_required
 def mark_noti_seen(request, id):
-    noti = vendor_models.Notifications.objects.get(user=request.user, id=id)
+    noti = get_object_or_404(vendor_models.Notifications, user=request.user, id=id)
     noti.seen = True
     noti.save()
 
     messages.success(request, "Notification marked as seen")
     return redirect("vendor:notis")
 
-@login_required
+@vendor_required
 def profile(request):
     profile = request.user.profile
 
     if request.method == "POST":
-        image = request.FILES.get("image")
-        full_name = request.POST.get("full_name")
-        mobile = request.POST.get("mobile")
-    
-        if image != None:
-            profile.image = image
-
-        profile.full_name = full_name
-        profile.mobile = mobile
-
-        request.user.save()
-        profile.save()
-
-        messages.success(request, "Profile Updated Successfully")
+        form = ProfileForm(request.POST, request.FILES, instance=profile)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Profile Updated Successfully")
+        else:
+            add_form_errors(request, form)
         return redirect("vendor:profile")
     
     context = {
@@ -261,150 +292,133 @@ def profile(request):
     }
     return render(request, "vendor/profile.html", context)
 
-@login_required
+@vendor_required
+@rate_limit("change_password", identify=user_or_ip)
 def change_password(request):
-    if request.method == "POST":
-        old_password = request.POST.get("old_password")
-        new_password = request.POST.get("new_password")
-        confirm_new_password = request.POST.get("confirm_new_password")
-
-        if confirm_new_password != new_password:
-            messages.error(request, "Confirm Password and New Password Does Not Match")
-            return redirect("vendor:change_password")
-        
-        if check_password(old_password, request.user.password):
-            request.user.set_password(new_password)
-            request.user.save()
-            messages.success(request, "Password Changed Successfully")
-            return redirect("vendor:profile")
-        else:
-            messages.error(request, "Old password is not correct")
-            return redirect("vendor:change_password")
-    
-    return render(request, "vendor/change_password.html")
+    return handle_change_password(
+        request,
+        template="vendor/change_password.html",
+        form_url="vendor:change_password",
+        success_url="vendor:profile",
+    )
 
 
-@login_required
+@vendor_required
 def create_product(request):
-    categories = store_models.Category.objects.all()
+    form = vendor_forms.ProductForm(request.POST or None, request.FILES or None)
 
     if request.method == "POST":
-        image = request.FILES.get("image")
-        name = request.POST.get("name")
-        category_id = request.POST.get("category_id")
-        description = request.POST.get("description")
-        price = request.POST.get("price")
-        regular_price = request.POST.get("regular_price")
-        shipping = request.POST.get("shipping")
-        stock = request.POST.get("stock")
+        if form.is_valid():
+            product = form.save(commit=False)
+            product.vendor = request.user
+            product.save()
+            return redirect("vendor:update_product", product.id)
+        add_form_errors(request, form)
 
-        product = store_models.Product.objects.create(
-            vendor=request.user,
-            image=image,
-            name=name,
-            category_id=category_id,
-            description=description,
-            price=price,
-            regular_price=regular_price,
-            shipping=shipping,
-            stock=stock,
-        )
-
-        return redirect("vendor:update_product", product.id)
     context = {
-        'categories': categories
+        'form': form,
+        'categories': store_models.Category.objects.all(),
     }
     return render(request, "vendor/create_product.html", context)
-@login_required
+
+
+def find_by_posted_id(queryset, posted_id):
+    """Tìm trong queryset đã lọc theo chủ sở hữu. Trả None nếu ID không thuộc queryset đó."""
+    return queryset.filter(id__in=valid_ids([posted_id])).first()
+
+
+def save_variants(product, post):
+    """
+    Cập nhật hoặc tạo variant và item của `product` từ các mảng trong form.
+
+    ID không thuộc sản phẩm này bị bỏ qua: đó là variant vừa bị xóa bằng AJAX nhưng còn trong
+    form, hoặc ID của shop khác. Trả về form lỗi đầu tiên, hoặc None nếu lưu được hết.
+    """
+    variants = store_models.Variant.objects.filter(product=product)
+    posted_variants = zip(post.getlist('variant_id[]'), post.getlist('variant_title[]'), strict=False)
+
+    for index, (variant_id, variant_name) in enumerate(posted_variants):
+        variant = find_by_posted_id(variants, variant_id) if variant_id else store_models.Variant(product=product)
+        if variant is None:
+            continue
+
+        form = vendor_forms.VariantForm({"name": variant_name}, instance=variant)
+        if not form.is_valid():
+            return form
+        variant = form.save()
+
+        error_form = save_variant_items(variant, post, index)
+        if error_form:
+            return error_form
+    return None
+
+
+def save_variant_items(variant, post, index):
+    items = store_models.VariantItem.objects.filter(variant=variant)
+    posted_items = zip(
+        post.getlist(f'item_id_{index}[]'),
+        post.getlist(f'item_title_{index}[]'),
+        post.getlist(f'item_description_{index}[]'),
+        strict=False,
+    )
+
+    for item_id, title, content in posted_items:
+        item = find_by_posted_id(items, item_id) if item_id else store_models.VariantItem(variant=variant)
+        if item is None:
+            continue
+
+        form = vendor_forms.VariantItemForm({"title": title, "content": content}, instance=item)
+        if not form.is_valid():
+            return form
+        form.save()
+    return None
+
+
+def save_product_changes(product_form, gallery_forms, post):
+    """Lưu tất cả hoặc không lưu gì. Trả về form lỗi đầu tiên, hoặc None nếu thành công."""
+    for form in (product_form, *gallery_forms):
+        if not form.is_valid():
+            return form
+
+    with transaction.atomic():
+        keep_sold_stock(product_form.instance, post.get("initial_stock"))
+        product = product_form.save()
+        error_form = save_variants(product, post)
+        if error_form:
+            transaction.set_rollback(True)
+            return error_form
+
+        for form in gallery_forms:
+            gallery = form.save(commit=False)
+            gallery.product = product
+            gallery.save()
+    return None
+
+
+@vendor_required
 def update_product(request, id):
     # Retrieve the product by its ID and ensure it belongs to the current vendor
     product = get_object_or_404(store_models.Product, id=id, vendor=request.user)
-
-    # Fetch all categories (for category selection in the form)
-    categories = store_models.Category.objects.all()
+    form = vendor_forms.ProductForm(request.POST or None, request.FILES or None, instance=product)
 
     if request.method == "POST":
-        # Get data from the form submission
-        image = request.FILES.get("image")
-        name = request.POST.get("name")
-        category_id = request.POST.get("category_id")
-        description = request.POST.get("description")
-        price = request.POST.get("price")
-        regular_price = request.POST.get("regular_price")
-        shipping = request.POST.get("shipping")
-        stock = request.POST.get("stock")
+        # Các ô ảnh được thêm động có tên image_<timestamp>
+        gallery_forms = [
+            vendor_forms.GalleryImageForm(files={"image": image})
+            for key, image in request.FILES.items() if key.startswith('image_')
+        ]
+        error_form = save_product_changes(form, gallery_forms, request.POST)
+        if error_form is None:
+            return redirect("vendor:update_product", product.id)
 
-        # Update the product details
-        product.name = name
-        product.category_id = category_id
-        product.description = description
-        product.price = price
-        product.regular_price = regular_price
-        product.shipping = shipping
-        product.stock = stock
+        add_form_errors(request, error_form)
+        # Form đã ghi giá trị chưa hợp lệ vào instance, nên đọc lại để hiển thị đúng ảnh đang lưu.
+        product.refresh_from_db()
 
-        if image:  # Update image only if a new one is uploaded
-            product.image = image
-
-        product.save()
-
-
-        # Handle product variants and items
-        variant_ids = request.POST.getlist('variant_id[]')
-        variant_titles = request.POST.getlist('variant_title[]')
-
-        if variant_ids and variant_titles:
-
-            # Loop through variants
-            for i, variant_id in enumerate(variant_ids):
-                variant_name = variant_titles[i]
-                
-                if variant_id:  # If variant exists, update it
-                    variant = store_models.Variant.objects.filter(id=variant_id).first()
-                    if variant:
-                        variant.name = variant_name
-                        variant.save()
-                else:  # Create new variant
-                    variant = store_models.Variant.objects.create(product=product, name=variant_name)
-                
-                # Now handle items for this variant
-                item_ids = request.POST.getlist(f'item_id_{i}[]')
-                item_titles = request.POST.getlist(f'item_title_{i}[]')
-                item_descriptions = request.POST.getlist(f'item_description_{i}[]')
-
-                if item_ids and item_titles and item_descriptions:
-
-                    for j in range(len(item_titles)):
-                        item_id = item_ids[j]
-                        item_title = item_titles[j]
-                        item_description = item_descriptions[j]
-                        
-                        if item_id:  # Update existing item
-                            variant_item = store_models.VariantItem.objects.filter(id=item_id).first()
-                            if variant_item:
-                                variant_item.title = item_title
-                                variant_item.content = item_description
-                                variant_item.save()
-                        else:  # Create new item
-                            store_models.VariantItem.objects.create(
-                                variant=variant,
-                                title=item_title,
-                                content=item_description
-                            )
-        # Handle product gallery images
-        # Get all dynamically added image inputs
-        for file_key, image_file in request.FILES.items():
-            if file_key.startswith('image_'):  # Identify the dynamically added image inputs
-                store_models.Gallery.objects.create(product=product, image=image_file)
-
-
-        # Redirect back to the update page after saving
-        return redirect("vendor:update_product", product.id)
-
-    # Prepare context for the template
     context = {
+        'form': form,
         'product': product,
-        'categories': categories,
+        'categories': store_models.Category.objects.all(),
         'variants': store_models.Variant.objects.filter(product=product),
         'gallery_images': store_models.Gallery.objects.filter(product=product),  # Pass existing gallery images to the template
     }
@@ -412,30 +426,46 @@ def update_product(request, id):
     return render(request, "vendor/update_product.html", context)
 
 
+@require_POST
+@vendor_required
 def delete_variants(request, product_id, variant_id):
-    product = store_models.Product.objects.get(id=product_id)
-    variants = store_models.Variant.objects.get(product__vendor=request.user, product=product, id=variant_id)
-    variants.delete()
+    variant = get_object_or_404(
+        store_models.Variant, id=variant_id, product_id=product_id, product__vendor=request.user
+    )
+    variant.delete()
     return JsonResponse({"message": "Variants deleted"})
 
 
+@require_POST
+@vendor_required
 def delete_variants_items(request, variant_id, item_id):
-    variant = store_models.Variant.objects.get(id=variant_id)
-    item = store_models.VariantItem.objects.get(variant=variant, id=item_id)
+    item = get_object_or_404(
+        store_models.VariantItem, id=item_id, variant_id=variant_id, variant__product__vendor=request.user
+    )
     item.delete()
     return JsonResponse({"message": "Variant Item deleted"})
 
 
+@require_POST
+@vendor_required
 def delete_product_image(request, product_id, image_id):
-    product = store_models.Product.objects.get(id=product_id)
-    image = store_models.Gallery.objects.get(product=product, id=image_id)
+    image = get_object_or_404(
+        store_models.Gallery, id=image_id, product_id=product_id, product__vendor=request.user
+    )
     image.delete()
     return JsonResponse({"message": "Product Image deleted"})
 
 
+@require_POST
+@vendor_required
 def delete_product(request, product_id):
-    product = store_models.Product.objects.get(id=product_id)
-    product.delete()
-
-    messages.success(request, "Product deleted")
+    product = get_object_or_404(store_models.Product, id=product_id, vendor=request.user)
+    try:
+        product.delete()
+    except ProtectedError:
+        # Đơn hàng cũ còn tham chiếu tới sản phẩm, nên chỉ ngừng bán.
+        store_models.Product.objects.filter(pk=product.pk).update(status="Disabled")
+        messages.warning(request, "This product has existing orders, so it was disabled instead of deleted")
+    else:
+        messages.success(request, "Product deleted")
     return redirect("vendor:products")
